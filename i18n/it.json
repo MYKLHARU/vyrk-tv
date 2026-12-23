@@ -76,7 +76,6 @@
     "default_profile_name":  "Io",
     "default_tab":  "Scheda iniziale",
     "default_tab_desc":  "La scheda con cui si apre VYRK",
-    "delay_addon_only":  "Il ritardo vale per i sottotitoli dei componenti.",
     "delete_profile":  "Elimina profilo",
     "diagnostics_copied":  "Diagnostica copiata",
     "died_on":  "Morto il %1$s",

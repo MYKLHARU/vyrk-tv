@@ -115,7 +115,6 @@
     <string name="default_profile_name">Moi</string>
     <string name="default_tab">Onglet par défaut</string>
     <string name="default_tab_desc">L\'onglet à l\'ouverture de VYRK</string>
-    <string name="delay_addon_only">Le décalage s\'applique aux sous-titres des modules.</string>
     <string name="details">Détails</string>
     <string name="diagnostics_copied">Diagnostic copié</string>
     <string name="died_on">Décédé(e) le %1$s</string>

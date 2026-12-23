@@ -115,7 +115,6 @@
     <string name="default_profile_name">Eu</string>
     <string name="default_tab">Aba inicial</string>
     <string name="default_tab_desc">A aba em que o VYRK abre</string>
-    <string name="delay_addon_only">O atraso vale para legendas de complementos.</string>
     <string name="details">Detalhes</string>
     <string name="diagnostics_copied">Diagnóstico copiado</string>
     <string name="died_on">Morreu em %1$s</string>

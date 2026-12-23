@@ -115,7 +115,6 @@
     <string name="default_profile_name">मैं</string>
     <string name="default_tab">डिफ़ॉल्ट टैब</string>
     <string name="default_tab_desc">VYRK जिस टैब पर खुलता है</string>
-    <string name="delay_addon_only">देरी ऐड-ऑन सबटाइटल पर लागू होती है।</string>
     <string name="details">विवरण</string>
     <string name="diagnostics_copied">डायग्नोस्टिक्स कॉपी हुए</string>
     <string name="died_on">निधन %1$s</string>

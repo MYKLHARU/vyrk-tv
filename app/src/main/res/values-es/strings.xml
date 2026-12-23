@@ -115,7 +115,6 @@
     <string name="default_profile_name">Yo</string>
     <string name="default_tab">Pestaña inicial</string>
     <string name="default_tab_desc">La pestaña con la que se abre VYRK</string>
-    <string name="delay_addon_only">El retraso se aplica a los subtítulos de complementos.</string>
     <string name="details">Detalles</string>
     <string name="diagnostics_copied">Diagnóstico copiado</string>
     <string name="died_on">Murió: %1$s</string>

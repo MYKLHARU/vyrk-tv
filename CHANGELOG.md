@@ -2,6 +2,13 @@
 
 All user-visible changes. Versions follow `vX.Y.Z` tags.
 
+## v0.1.74
+
+- **Subtitle settings work on subtitles inside the file.** Size, colour, background and delay used to change only subtitles from add-ons. They now apply to the ones that come inside the video too, in both of VYRK's players.
+  - White, the default, keeps the colours an anime or film file gives its own lines; Yellow or Frost replaces them. Signs placed over the picture keep their look.
+  - Picture subtitles (as on Blu-ray remuxes) follow the delay, but their size and colours are part of the file.
+  - With the subtitles set later, the lines from just before the spot you skip to aren't shown after a skip.
+
 ## v0.1.73
 
 - **Subtitles for anime.** Subtitle add-ons such as OpenSubtitles only look titles up by their IMDb ID, while anime from Anime Kitsu (and other anime add-ons) has IDs of its own, so they were never asked and anime episodes had no add-on subtitles. VYRK now asks them with the episode's IMDb equivalent, which Anime Kitsu gives for each episode (its IMDb season and episode, since a Kitsu entry is often one season of a longer show); anime films use their IMDb ID. When an episode has no such mapping, nothing is guessed. Subtitles found this way may be timed for a different release, so subtitle sync (Audio & subtitles) may need a nudge.

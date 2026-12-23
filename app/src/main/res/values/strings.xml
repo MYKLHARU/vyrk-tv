@@ -115,7 +115,6 @@
     <string name="default_profile_name">Me</string>
     <string name="default_tab">Default tab</string>
     <string name="default_tab_desc">The tab VYRK opens on</string>
-    <string name="delay_addon_only">The delay applies to add-on subtitles.</string>
     <string name="details">Details</string>
     <string name="diagnostics_copied">Diagnostics copied</string>
     <string name="died_on">Died %1$s</string>

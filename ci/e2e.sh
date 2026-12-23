@@ -640,6 +640,54 @@ if [[ -n "$ADDON_LOG" && -f "$ADDON_LOG" ]]; then
   back_from_player
 fi
 
+# Subtitles inside the file take the size, colour, background and delay from VYRK. The screenshots
+# are for review: each line names its second, and the test picture shows the time it belongs to.
+if [[ -f ci/media/embedded-subs.mkv ]]; then
+  subs_shot() {  # without the controls, which cover the subtitles
+    dismiss_stall_prompt
+    # They hide by themselves after 5 s. Back would hide them too, but leaves the player once they have.
+    sleep 7
+    [[ "$(window_now)" == *PlayerActivity* ]] || fail "$1: the player isn't in front"
+    shot "$1"
+  }
+  open_fixture vyrk-embedded
+  subs_shot embedded-subs-default
+  back_from_player
+  for _ in $(seq 1 10); do [[ "$(focus_now)" =~ ^(tab|nav): ]] && break; key KEYCODE_DPAD_UP 1 "up to the tabs"; done
+  if until_focus KEYCODE_DPAD_RIGHT '^nav:settings$' 8; then
+    key KEYCODE_DPAD_CENTER 2 "open settings"
+    until_focus KEYCODE_DPAD_DOWN '^settings:subtitles$' 6
+    key KEYCODE_DPAD_RIGHT 1.2 "into Subtitles"
+    pick() {  # $1 setting, $2 option index: the row may be entered on either side of it
+      until_focus KEYCODE_DPAD_DOWN "^set:$1:" 10 || return 0
+      for _ in 1 2 3 4; do
+        local at; at=$(focus_now); at=${at##*:}
+        if (( at < $2 )); then key KEYCODE_DPAD_RIGHT 0.8; elif (( at > $2 )); then key KEYCODE_DPAD_LEFT 0.8; else break; fi
+      done
+      expect "^set:$1:$2$" "Subtitles › $1 option $2"
+      key KEYCODE_DPAD_CENTER 1 "choose $1"
+    }
+    pick sub_size 3; pick sub_colour 1; pick sub_bg 1
+    shot settings-subtitles-changed
+    key KEYCODE_BACK 1.5 "leave settings"
+    open_fixture vyrk-embedded
+    subs_shot embedded-subs-styled
+    key KEYCODE_CAPTIONS 3 "CC opens Audio & subtitles"
+    if until_focus KEYCODE_DPAD_DOWN '^panel:delay_' 12; then
+      # Down can land on any of the three: −0.5 s, +0.5 s, Reset.
+      case "$(focus_now)" in
+        panel:delay_minus) key KEYCODE_DPAD_RIGHT 1 "to +0.5 s" ;;
+        panel:delay_reset) key KEYCODE_DPAD_LEFT 1 "to +0.5 s" ;;
+      esac
+      expect '^panel:delay_plus$' "the delay's +0.5 s button"
+      for _ in $(seq 1 10); do key KEYCODE_DPAD_CENTER 0.3 "delay +0.5 s"; done
+      key KEYCODE_BACK 1.5 "close the panel"
+      subs_shot embedded-subs-delayed-5s
+    fi
+    back_from_player
+  fi
+else log "warn: no file with subtitles inside it (ffmpeg missing); embedded subtitles not checked"; fi
+
 if ! python ci/anime_mode_probe.py --adb "$ADB" --package "$PKG" --out "$OUT/anime-mode"; then
   fail "anime mode normal-app journey failed"
 fi

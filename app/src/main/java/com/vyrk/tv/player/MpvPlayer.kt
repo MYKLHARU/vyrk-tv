@@ -41,13 +41,14 @@ import java.util.Locale
  * does).
  */
 @OptIn(UnstableApi::class)
-class MpvPlayer(context: Context, private val userAgent: String) : SimpleBasePlayer(Looper.getMainLooper()) {
+class MpvPlayer(context: Context, private val userAgent: String, private val subtitleLook: SubtitleLook = SubtitleLook()) : SimpleBasePlayer(Looper.getMainLooper()) {
     private val app = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
     private var mpv: MPV? = null
     private var item: MediaItem? = null
     private var headers: Map<String, String> = emptyMap()
     private var startMs = 0L
+    private var subtitleDelayMs = 0L
     private var playWhenReady = false
     private var playbackState = Player.STATE_IDLE
     private var error: PlaybackException? = null
@@ -216,6 +217,12 @@ class MpvPlayer(context: Context, private val userAgent: String) : SimpleBasePla
         send { it.setPropertyString(prop, formatId?.substringAfter(':') ?: "no") }
     }
 
+    /** Shows embedded subtitles this much later (sooner when negative), at once and in the files that follow. */
+    fun setSubtitleDelay(ms: Long) {
+        subtitleDelayMs = ms
+        send { it.setPropertyString("sub-delay", mpvDelay(ms)) }
+    }
+
     private fun useHolder(h: SurfaceHolder) {
         if (holder === h) return
         holder?.removeCallback(holderCallback)
@@ -266,6 +273,9 @@ class MpvPlayer(context: Context, private val userAgent: String) : SimpleBasePla
                 setOptionString("save-position-on-quit", "no")
                 setOptionString("msg-level", "all=warn")
                 setOptionString("sid", "no")
+                setOptionString("sub-delay", mpvDelay(subtitleDelayMs))
+                // Looks only: an option this libmpv doesn't know must not keep it from starting.
+                mpvSubtitleOptions(subtitleLook).forEach { (k, v) -> runCatching { setOptionString(k, v) } }
                 addObserver(observer)
                 observeProperty("time-pos", MPV.mpvFormat.MPV_FORMAT_DOUBLE)
                 observeProperty("demuxer-cache-duration", MPV.mpvFormat.MPV_FORMAT_DOUBLE)

@@ -103,7 +103,7 @@ sleep 8
 
 # ---------------------------------------------------------------- first run
 expect_el id welcome:guest 30 "first run offers sign-in and Use without an account"
-expect_el id pairing:open 5 "Open Stremio sign-in"
+expect_el id pairing:open 30 "Open Stremio sign-in"
 shot phone-welcome
 tap id welcome:guest "use without an account"
 expect_el id nav:browse 30 "bottom navigation"

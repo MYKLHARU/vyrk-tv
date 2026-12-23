@@ -76,7 +76,6 @@
     "default_profile_name":  "Ich",
     "default_tab":  "Start-Tab",
     "default_tab_desc":  "Der Tab, mit dem VYRK startet",
-    "delay_addon_only":  "Die Verzögerung gilt für Add-on-Untertitel.",
     "delete_profile":  "Profil löschen",
     "diagnostics_copied":  "Diagnose kopiert",
     "died_on":  "Gestorben %1$s",

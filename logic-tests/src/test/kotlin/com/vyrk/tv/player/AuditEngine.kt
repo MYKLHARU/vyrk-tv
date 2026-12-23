@@ -28,6 +28,7 @@ class PlayerEngine {
     val backupAvailable = false
     val cachedBytes = 0L
     val onBackup = false
+    var subtitleDelayMs = 0L
     fun prepare(stream: Stream, startMs: Long, preserveAudio: Boolean = false, backup: Boolean = false) { preservedAudio = preserveAudio; preparations += stream to startMs; player.currentPosition = startMs; player.isPlaying = true }
     fun audioTracks() = audio
     fun embeddedTextTracks() = texts

@@ -76,7 +76,6 @@
     "default_profile_name":  "Eu",
     "default_tab":  "Aba inicial",
     "default_tab_desc":  "A aba em que o VYRK abre",
-    "delay_addon_only":  "O atraso vale para legendas de complementos.",
     "delete_profile":  "Excluir perfil",
     "diagnostics_copied":  "Diagnóstico copiado",
     "died_on":  "Morreu em %1$s",
