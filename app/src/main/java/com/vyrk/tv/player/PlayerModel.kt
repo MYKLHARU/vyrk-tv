@@ -120,7 +120,11 @@ class PlayerModel(
 
     val externalSubs = mutableStateListOf<ExternalSub>()
     var selectedSub by mutableStateOf<String?>(null)
-    var subDelayMs by mutableStateOf(0L)
+    private var subDelayState by mutableStateOf(0L)
+    /** For add-on subtitles ([currentCue]) and the ones inside the file (the engine). */
+    var subDelayMs: Long
+        get() = subDelayState
+        set(value) { subDelayState = value; engine.subtitleDelayMs = value }
     var cues by mutableStateOf<List<Cue>>(emptyList())
     var selectedAudio by mutableStateOf<String?>(null)
     private var recoveryAudio: String? = null

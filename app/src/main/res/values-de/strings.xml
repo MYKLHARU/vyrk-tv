@@ -115,7 +115,6 @@
     <string name="default_profile_name">Ich</string>
     <string name="default_tab">Start-Tab</string>
     <string name="default_tab_desc">Der Tab, mit dem VYRK startet</string>
-    <string name="delay_addon_only">Die Verzögerung gilt für Add-on-Untertitel.</string>
     <string name="details">Details</string>
     <string name="diagnostics_copied">Diagnose kopiert</string>
     <string name="died_on">Gestorben %1$s</string>

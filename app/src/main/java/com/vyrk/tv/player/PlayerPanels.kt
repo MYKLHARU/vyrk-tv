@@ -191,8 +191,6 @@ internal fun AudioSubsPanel(m: PlayerModel) {
                             VyrkButton("+0.5 s", onClick = { m.subDelayMs = (m.subDelayMs + 500).coerceAtMost(10_000) }, modifier = Modifier.traceFocus("panel:delay_plus"))
                             VyrkButton(stringResource(R.string.reset), onClick = { m.subDelayMs = 0 }, modifier = Modifier.traceFocus("panel:delay_reset"))
                         }
-                        Spacer(Modifier.height(6.dp))
-                        Text(stringResource(R.string.delay_addon_only), style = Vyrk.type.bodyS, color = c.textMuted)
                     }
                 }
             }

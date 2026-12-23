@@ -76,7 +76,6 @@
     "default_profile_name":  "Yo",
     "default_tab":  "Pestaña inicial",
     "default_tab_desc":  "La pestaña con la que se abre VYRK",
-    "delay_addon_only":  "El retraso se aplica a los subtítulos de complementos.",
     "delete_profile":  "Eliminar perfil",
     "diagnostics_copied":  "Diagnóstico copiado",
     "died_on":  "Murió: %1$s",

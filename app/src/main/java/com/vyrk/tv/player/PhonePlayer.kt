@@ -95,6 +95,7 @@ fun PhonePlayerScreen(m: PlayerModel, onExit: () -> Unit) {
                     resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                     subtitleView?.setStyle(CaptionStyleCompat(android.graphics.Color.WHITE, android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT,
                         CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW, android.graphics.Color.BLACK, null))
+                    subtitleView?.applySize(m.engine.subtitleLook)
                 }
             },
             // ExoPlayer, or mpv after a fallback.
@@ -417,7 +418,6 @@ private fun AudioSubs(m: PlayerModel) {
         PhoneButton("+0.5 s", { m.subDelayMs = (m.subDelayMs + 500).coerceAtMost(10_000) }, height = 40.dp)
         PhoneButton(stringResource(R.string.reset), { m.subDelayMs = 0 }, style = PhoneButtonStyle.GHOST, height = 40.dp)
     }
-    Text(stringResource(R.string.delay_addon_only), style = Vyrk.type.bodyS, color = c.textMuted, modifier = Modifier.padding(top = 6.dp))
 }
 
 @Composable

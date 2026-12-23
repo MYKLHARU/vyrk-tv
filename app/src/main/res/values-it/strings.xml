@@ -115,7 +115,6 @@
     <string name="default_profile_name">Io</string>
     <string name="default_tab">Scheda iniziale</string>
     <string name="default_tab_desc">La scheda con cui si apre VYRK</string>
-    <string name="delay_addon_only">Il ritardo vale per i sottotitoli dei componenti.</string>
     <string name="details">Dettagli</string>
     <string name="diagnostics_copied">Diagnostica copiata</string>
     <string name="died_on">Morto il %1$s</string>

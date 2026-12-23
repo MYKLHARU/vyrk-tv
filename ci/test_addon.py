@@ -69,11 +69,28 @@ def ensure_media():
             ], check=True)
         except (OSError, subprocess.CalledProcessError) as e:
             print(f"warning: could not generate {sample.name}: {e}", file=sys.stderr)
+    # The same picture with English subtitles inside the file, one a second, naming their second
+    # (the test picture shows its own time); Japanese audio, so VYRK turns them on by itself.
+    embedded = MEDIA / "embedded-subs.mkv"
+    if sample.exists() and not embedded.exists():
+        stamp = lambda s: f"{s // 3600:02}:{s // 60 % 60:02}:{s % 60:02},000"
+        srt = MEDIA / "embedded-subs.srt"
+        srt.write_text("".join(f"{s + 1}\n{stamp(s)} --> {stamp(s + 1)}\nInside the file: {s} s\n\n" for s in range(600)))
+        try:
+            subprocess.run([
+                "ffmpeg", "-y", "-loglevel", "error", "-i", str(sample), "-i", str(srt), "-map", "0:v", "-map", "0:a", "-map", "1:0",
+                "-c", "copy", "-metadata:s:a:0", "language=jpn", "-metadata:s:s:0", "language=eng", str(embedded),
+            ], check=True)
+        except (OSError, subprocess.CalledProcessError) as e:
+            embedded.unlink(missing_ok=True)
+            print(f"warning: could not generate {embedded.name}: {e}", file=sys.stderr)
 
 
 def streams_for(vid: str):
     bbb = vid == BBB and (MEDIA / "bbb-clip.mp4").exists()
     local = f"{BASE}/media/bbb-clip.mp4" if bbb else f"{BASE}/media/sample-720p.mp4"
+    if vid.startswith("vyrk-embedded"):
+        return [{"name": "VYRK fixture 720p", "title": "Fixture.720p.H264.mkv", "url": f"{BASE}/media/embedded-subs.mkv"}]
     if vid.startswith("vyrk-"):
         # Two local sources: suspiciously short first, a full-length alternate.
         return [

@@ -93,6 +93,7 @@ fun PlayerScreen(m: PlayerModel, onExit: () -> Unit) {
                     resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                     isFocusable = false
                     subtitleView?.setStyle(CaptionStyleCompat(android.graphics.Color.WHITE, android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT, CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW, android.graphics.Color.BLACK, null))
+                    subtitleView?.applySize(m.engine.subtitleLook)
                 }
             },
             update = { view ->

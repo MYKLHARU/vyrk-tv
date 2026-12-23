@@ -62,6 +62,8 @@ class PlayerEngine(
     private val userAgent: String = "VYRK",
     /** Instant start's cache of source beginnings, read (never written) by the player. */
     startCache: androidx.media3.datasource.cache.Cache? = null,
+    /** How subtitles inside the file look (Settings › Subtitles). */
+    val subtitleLook: SubtitleLook = SubtitleLook(),
 ) {
     private val appContext = context.applicationContext
 
@@ -97,7 +99,21 @@ class PlayerEngine(
     val bufferConfig = PlaybackBuffering.forHeap(Runtime.getRuntime().maxMemory(), live)
     private val allocator = DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE)
 
+    private val textDelayUs = java.util.concurrent.atomic.AtomicLong()
+    /** The delay of subtitles inside the file, in both players; add-on subtitles are drawn by VYRK. */
+    var subtitleDelayMs: Long = 0
+        set(value) { field = value; textDelayUs.set(value * 1000); mpv?.setSubtitleDelay(value) }
+
     private val renderers = object : DefaultRenderersFactory(context) {
+        override fun buildTextRenderers(
+            context: Context, output: androidx.media3.exoplayer.text.TextOutput, outputLooper: Looper, extensionRendererMode: Int,
+            out: ArrayList<androidx.media3.exoplayer.Renderer>,
+        ) {
+            val first = out.size
+            super.buildTextRenderers(context, StyledTextOutput(output, subtitleLook), outputLooper, extensionRendererMode, out)
+            for (i in first until out.size) out[i] = DelayedTextRenderer(out[i], textDelayUs)
+        }
+
         override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): AudioSink {
             val b = DefaultAudioSink.Builder(context)
                 .setAudioProcessors(arrayOf(dialogue))
@@ -180,7 +196,7 @@ class PlayerEngine(
             }
         }.build()
         cachedRead.set(0)
-        val target: Player = if (backup && backupAvailable) mpv ?: MpvPlayer(appContext, userAgent).also { mpv = it } else exo
+        val target: Player = if (backup && backupAvailable) mpv ?: MpvPlayer(appContext, userAgent, subtitleLook).also { it.setSubtitleDelay(subtitleDelayMs); mpv = it } else exo
         use(target)
         if (target is MpvPlayer) target.setHeaders(headers)
         else {
