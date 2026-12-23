@@ -38,6 +38,7 @@ dump() {
   adb_run exec-out cat /sdcard/ui.xml > "$OUT/ui.xml" 2>/dev/null || true
 }
 # Wait until an element is on screen; prints its centre. MODE is id, prefix or text.
+# Only the centre goes to stdout (callers tap what it prints), so messages go to stderr.
 find_el() {
   local mode=$1 want=$2 secs=${3:-20} deadline at
   deadline=$((SECONDS + secs))
@@ -46,7 +47,7 @@ find_el() {
     # The emulator's own apps (the launcher) sometimes stop responding; Android's dialog would
     # cover VYRK. Answer "Wait" and look again.
     if grep -q "isn&apos;t responding\|isn't responding" "$OUT/ui.xml" 2>/dev/null && at=$(python3 "$HERE/ui_find.py" "$OUT/ui.xml" text "Wait"); then
-      log "dismissed a system 'not responding' dialog"; adb_run shell input tap $at; sleep 1; continue
+      log "dismissed a system 'not responding' dialog" >&2; adb_run shell input tap $at; sleep 1; continue
     fi
     if at=$(python3 "$HERE/ui_find.py" "$OUT/ui.xml" "$mode" "$want"); then echo "$at"; return 0; fi
     sleep 1
@@ -94,8 +95,11 @@ adbs settings put secure immersive_mode_confirmations confirmed || true
 if [[ -n "$APK" ]]; then
   adb_run uninstall "$PKG" >/dev/null 2>&1 || true
   adb_run install -r "$APK"
+else
+  # Not after an install, which has no data to clear: on a busy emulator the clear's own force-stop
+  # can land after VYRK has started, and close it.
+  adbs pm clear "$PKG" >/dev/null || true
 fi
-adbs pm clear "$PKG" >/dev/null || true
 adb_run logcat -c
 adb_run logcat -b crash -c || true
 adbs am start -n "$PKG/.MainActivity" >/dev/null
