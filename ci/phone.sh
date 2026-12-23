@@ -95,8 +95,11 @@ adbs settings put secure immersive_mode_confirmations confirmed || true
 if [[ -n "$APK" ]]; then
   adb_run uninstall "$PKG" >/dev/null 2>&1 || true
   adb_run install -r "$APK"
+else
+  # Not after an install, which has no data to clear: on a busy emulator the clear's own force-stop
+  # can land after VYRK has started, and close it.
+  adbs pm clear "$PKG" >/dev/null || true
 fi
-adbs pm clear "$PKG" >/dev/null || true
 adb_run logcat -c
 adb_run logcat -b crash -c || true
 adbs am start -n "$PKG/.MainActivity" >/dev/null
