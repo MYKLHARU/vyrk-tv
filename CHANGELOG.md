@@ -2,7 +2,7 @@
 
 All user-visible changes. Versions follow `vX.Y.Z` tags.
 
-## Unreleased
+## v0.1.74
 
 - **Subtitle settings work on subtitles inside the file.** Size, colour, background and delay used to change only subtitles from add-ons. They now apply to the ones that come inside the video too, in both of VYRK's players.
   - White, the default, keeps the colours an anime or film file gives its own lines; Yellow or Frost replaces them. Signs placed over the picture keep their look.

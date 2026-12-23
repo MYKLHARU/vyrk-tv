@@ -643,9 +643,13 @@ fi
 # Subtitles inside the file take the size, colour, background and delay from VYRK. The screenshots
 # are for review: each line names its second, and the test picture shows the time it belongs to.
 if [[ -f ci/media/embedded-subs.mkv ]]; then
+  subs_shot() {  # without the controls, which cover the subtitles
+    dismiss_stall_prompt
+    if [[ "$(focus_now)" =~ ^player: && "$(focus_now)" != player:video ]]; then key KEYCODE_BACK 1.5 "hide the controls"; fi
+    shot "$1"
+  }
   open_fixture vyrk-embedded
-  dismiss_stall_prompt
-  shot embedded-subs-default
+  subs_shot embedded-subs-default
   back_from_player
   for _ in $(seq 1 10); do [[ "$(focus_now)" =~ ^(tab|nav): ]] && break; key KEYCODE_DPAD_UP 1 "up to the tabs"; done
   if until_focus KEYCODE_DPAD_RIGHT '^nav:settings$' 8; then
@@ -665,14 +669,19 @@ if [[ -f ci/media/embedded-subs.mkv ]]; then
     shot settings-subtitles-changed
     key KEYCODE_BACK 1.5 "leave settings"
     open_fixture vyrk-embedded
-    dismiss_stall_prompt
-    shot embedded-subs-styled
+    subs_shot embedded-subs-styled
     key KEYCODE_CAPTIONS 3 "CC opens Audio & subtitles"
     if until_focus KEYCODE_DPAD_DOWN '^panel:delay_' 12; then
-      [[ "$(focus_now)" == panel:delay_plus ]] || until_focus KEYCODE_DPAD_RIGHT '^panel:delay_plus$' 2
+      # Down can land on any of the three: −0.5 s, +0.5 s, Reset.
+      case "$(focus_now)" in
+        panel:delay_minus) key KEYCODE_DPAD_RIGHT 1 "to +0.5 s" ;;
+        panel:delay_reset) key KEYCODE_DPAD_LEFT 1 "to +0.5 s" ;;
+      esac
+      expect '^panel:delay_plus$' "the delay's +0.5 s button"
       for _ in $(seq 1 10); do key KEYCODE_DPAD_CENTER 0.3 "delay +0.5 s"; done
-      sleep 7
-      shot embedded-subs-delayed-5s
+      key KEYCODE_BACK 1.5 "close the panel"
+      sleep 6
+      subs_shot embedded-subs-delayed-5s
     fi
     back_from_player
   fi

@@ -61,8 +61,11 @@ internal fun Cue.styled(look: SubtitleLook): Cue {
         styled.setSpan(ForegroundColorSpan(look.textArgb), 0, styled.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
     }
     styled.getSpans(0, styled.length, BackgroundColorSpan::class.java).forEach(styled::removeSpan)
-    if (look.backgroundArgb ushr 24 != 0) styled.setSpan(BackgroundColorSpan(look.backgroundArgb), 0, styled.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
-    val b = buildUpon().setText(styled)
+    // The box is the cue's window, not a BackgroundColorSpan: a span is drawn with the text's paint,
+    // whose drop shadow fell on the box too and turned 30 % black into nearly solid black.
+    val b = buildUpon().setText(styled).setWindowColor(look.backgroundArgb)
+    // The window is as wide as the cue: one allowed the whole width (WebVTT's default) shrinks to its text.
+    if (size == 1f) b.setSize(Cue.DIMEN_UNSET)
     if (textSize != Cue.DIMEN_UNSET) b.setTextSize(textSize * look.scale, textSizeType)
     return b.build()
 }
