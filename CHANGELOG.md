@@ -2,6 +2,11 @@
 
 All user-visible changes. Versions follow `vX.Y.Z` tags.
 
+## v0.1.75
+
+- **Home no longer opens with nothing selected.** After "Use without an account", a row that loaded at the wrong moment could leave Home with nothing selected, so OK did nothing. "Watch now" is now selected as it should be, unless you've already moved somewhere else.
+- **Going back to a row that has gone.** If the row you were last on is no longer there, or is empty, "Watch now" is selected instead of nothing.
+
 ## v0.1.74
 
 - **Subtitle settings work on subtitles inside the file.** Size, colour, background and delay used to change only subtitles from add-ons. They now apply to the ones that come inside the video too, in both of VYRK's players.
