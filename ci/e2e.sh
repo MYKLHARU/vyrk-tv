@@ -645,7 +645,9 @@ fi
 if [[ -f ci/media/embedded-subs.mkv ]]; then
   subs_shot() {  # without the controls, which cover the subtitles
     dismiss_stall_prompt
-    if [[ "$(focus_now)" =~ ^player: && "$(focus_now)" != player:video ]]; then key KEYCODE_BACK 1.5 "hide the controls"; fi
+    # They hide by themselves after 5 s. Back would hide them too, but leaves the player once they have.
+    sleep 7
+    [[ "$(window_now)" == *PlayerActivity* ]] || fail "$1: the player isn't in front"
     shot "$1"
   }
   open_fixture vyrk-embedded
@@ -680,7 +682,6 @@ if [[ -f ci/media/embedded-subs.mkv ]]; then
       expect '^panel:delay_plus$' "the delay's +0.5 s button"
       for _ in $(seq 1 10); do key KEYCODE_DPAD_CENTER 0.3 "delay +0.5 s"; done
       key KEYCODE_BACK 1.5 "close the panel"
-      sleep 6
       subs_shot embedded-subs-delayed-5s
     fi
     back_from_player
