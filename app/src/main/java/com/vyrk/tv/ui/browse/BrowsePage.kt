@@ -306,8 +306,8 @@ fun BrowsePage(
         val row = rows.getOrNull(idx)
         if (row == null || row.items.isEmpty()) {
             if (row != null && !row.loadedOnce) return@LaunchedEffect // wait for data
-            restoreTarget = null
             if (heroEnabled) { listState.scrollToItem(0); delay(30); watchReq.tryRequestFocus() }
+            restoreTarget = null // last: it is this effect's key, so clearing it first cancelled the request above
             return@LaunchedEffect
         }
         val headerItems = (if (heroEnabled) 1 else 0) + (if (showTop10Card) 1 else 0) + (if (animeEmpty) 1 else 0) +
