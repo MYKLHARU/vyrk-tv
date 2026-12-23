@@ -241,8 +241,9 @@ fun BrowsePage(
     // Decide only once the first catalogue has answered, so the hero's presence is known.
     // Also wait for the hero to be decided, so focus never lands on a row the hero then pushes down.
     val firstLoaded = model.built && (model.rows.firstOrNull()?.loadedOnce == true || model.rows.isEmpty()) && !heroPending
-    LaunchedEffect(firstLoaded, rows.size) {
-
+    // Not keyed on the rows: Home adds more (Top 10, Christmas) as they load, and a restart during the
+    // wait below would drop the request for good, leaving nothing focused.
+    LaunchedEffect(firstLoaded) {
         if (initialDone || !firstLoaded) return@LaunchedEffect
         val mem = session.state.value.focus[tabKey]
         initialDone = true
@@ -251,7 +252,12 @@ fun BrowsePage(
         when {
             mem != null && rows.any { it.key == mem.rowKey && it.items.isNotEmpty() } ->
                 restoreTarget = Origin(tabKey, mem.rowKey, mem.index, mem.itemId ?: "")
-            heroEnabled -> { listState.scrollToItem(0); delay(60); watchReq.tryRequestFocus() }
+            heroEnabled -> {
+                val poster = focusedPoster
+                listState.scrollToItem(0); delay(60)
+                // Not if a key press has moved focus meanwhile.
+                if (!app.navFocused && focusedPoster == poster) watchReq.tryRequestFocus()
+            }
             rows.firstOrNull()?.items?.isNotEmpty() == true -> restoreTarget = Origin(tabKey, rows.first().key, 0, "")
             showTop10Card -> { delay(60); top10Req.tryRequestFocus() }
             else -> app.focusTabsTick++
@@ -300,8 +306,8 @@ fun BrowsePage(
         val row = rows.getOrNull(idx)
         if (row == null || row.items.isEmpty()) {
             if (row != null && !row.loadedOnce) return@LaunchedEffect // wait for data
-            restoreTarget = null
             if (heroEnabled) { listState.scrollToItem(0); delay(30); watchReq.tryRequestFocus() }
+            restoreTarget = null // last: it is this effect's key, so clearing it first cancelled the request above
             return@LaunchedEffect
         }
         val headerItems = (if (heroEnabled) 1 else 0) + (if (showTop10Card) 1 else 0) + (if (animeEmpty) 1 else 0) +
