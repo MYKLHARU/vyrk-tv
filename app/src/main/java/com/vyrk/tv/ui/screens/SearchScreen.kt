@@ -3,6 +3,7 @@ package com.vyrk.tv.ui.screens
 import com.vyrk.tv.data.BrowseTheme
 import com.vyrk.tv.ui.browse.CinemaRow
 import com.vyrk.tv.ui.browse.PosterCallbacks
+import com.vyrk.tv.ui.browse.rememberCinemaScrollSpec
 
 import android.app.Activity
 import android.content.Intent
@@ -10,6 +11,8 @@ import android.speech.RecognizerIntent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,10 +25,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -42,6 +48,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.utf16CodePoint
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import com.vyrk.core.addon.AddonResult
@@ -192,7 +199,7 @@ fun SearchScreen(session: ProfileSession) {
             }
         }
         Spacer(Modifier.width(24.dp))
-        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 120.dp), verticalArrangement = Arrangement.spacedBy(Dimens.rowGap)) {
+        SearchResultsColumn(settings.browseTheme == BrowseTheme.CINEMA, Modifier.weight(1f)) {
             if (query.trim().length >= 2 && !searching && results.isEmpty()) item {
                 Text(str(R.string.no_results, query.trim()), style = Vyrk.type.bodyL, color = c.textMuted)
             }
@@ -222,5 +229,18 @@ fun SearchScreen(session: ProfileSession) {
                 }
             }
         }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun SearchResultsColumn(cinema: Boolean, modifier: Modifier, results: LazyListScope.() -> Unit) {
+    val base = LocalBringIntoViewSpec.current
+    val state = rememberLazyListState()
+    val spec = if (cinema) rememberCinemaScrollSpec(base, state) else null
+    CompositionLocalProvider(LocalBringIntoViewSpec provides (spec ?: base)) {
+        val bounds = if (spec != null) modifier.onPlaced { spec.viewport = it } else modifier
+        LazyColumn(bounds, state = state, contentPadding = PaddingValues(bottom = 120.dp),
+            verticalArrangement = Arrangement.spacedBy(Dimens.rowGap), content = results)
     }
 }

@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
@@ -431,7 +432,7 @@ fun BrowsePage(
             val bounds = if (framed) Modifier.fillMaxWidth().height(heroH).padding(horizontal = Dimens.screenMargin)
                 else Modifier.offset(y = -Dimens.navHeight).fillMaxWidth()
                     .wrapContentHeight(Alignment.Top, unbounded = true).height(screenH)
-            Wallpaper(wallKey ?: "pending", wallUrls, bounds, framed = framed, playback = playback)
+            Wallpaper(wallKey ?: "pending", wallUrls, bounds, framed = framed, playback = playback, animateFeature = visibleFeature)
         }
         val headerBottomPx = with(density) { headerH.toPx() }
         // The carved rune pillar down the left edge, over the artwork and under everything else.
@@ -439,7 +440,8 @@ fun BrowsePage(
 
         // The expanded card shows the focused title's artwork as the header has it.
         val focusArt = settledPoster?.let { FocusArt(it.type, it.id, headerArt) }
-        CompositionLocalProvider(LocalBringIntoViewSpec provides pageSpec, LocalFocusArt provides focusArt) {
+        val verticalSpec = if (cinema) rememberCinemaScrollSpec(pageSpec, listState) else null
+        CompositionLocalProvider(LocalBringIntoViewSpec provides (verticalSpec ?: pageSpec), LocalFocusArt provides focusArt) {
             // Only Classic clips below a header and blends the left edge behind the rune
             // pillar. Avoid allocating and compositing a screen-sized texture for Cinema.
             val mask = if (cinema) Modifier else Modifier
@@ -450,7 +452,9 @@ fun BrowsePage(
                 }
             LazyColumn(
                 state = listState,
-                modifier = Modifier.fillMaxSize().clipToBounds().then(mask),
+                modifier = Modifier.fillMaxSize().clipToBounds().then(
+                    if (verticalSpec != null) Modifier.onPlaced { verticalSpec.viewport = it } else mask
+                ),
                 contentPadding = PaddingValues(bottom = if (cinema) maxHeight * 0.53f else 200.dp),
                 verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Dimens.rowGap),
             ) {
@@ -476,7 +480,7 @@ fun BrowsePage(
                     if (cinema) {
                         CinemaHero(
                             heroItems, index, heroFull, heroArt, heroH, hasProgress = progress,
-                            inLibrary = heroMeta?.let { library[it.id]?.inLibrary } == true, playback = playback,
+                            inLibrary = heroMeta?.let { library[it.id]?.inLibrary } == true,
                             watchReq = watchReq, onWatch = watch, onMenu = menu, onPrev = prev, onNext = next, onFocusChanged = focus,
                             onInfo = { heroMeta?.let { app.push(Overlay.Info(it, null)) } },
                             onLibrary = { heroMeta?.let { m ->
@@ -584,7 +588,7 @@ fun BrowsePage(
         // Preview card: below the bar, never takes focus; Back or any focus move closes it.
         if (active) app.preview?.let { pm ->
             androidx.activity.compose.BackHandler { app.preview = null }
-            com.vyrk.tv.ui.preview.PreviewCard(pm, sound = settings.previewSound, modifier = Modifier.padding(top = 12.dp, end = Dimens.screenMargin))
+            com.vyrk.tv.ui.preview.PreviewCard(pm, sound = settings.previewSound, cinema = cinema, modifier = Modifier.padding(top = 12.dp, end = Dimens.screenMargin))
         }
         // Title header over the wallpaper while a poster has focus.
         val fp = settledPoster

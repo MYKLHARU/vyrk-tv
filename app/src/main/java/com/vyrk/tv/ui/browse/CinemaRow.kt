@@ -1,9 +1,10 @@
 package com.vyrk.tv.ui.browse
 
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
@@ -35,11 +36,15 @@ import com.vyrk.tv.ui.FocusTrace
 import com.vyrk.tv.ui.LocalTraceLayer
 import com.vyrk.tv.ui.components.OpenOrigin
 import com.vyrk.tv.ui.theme.Dimens
+import com.vyrk.tv.ui.theme.LocalReduceMotion
 import com.vyrk.tv.ui.theme.Vyrk
 import com.vyrk.tv.ui.theme.motionSpec
 
+private val captionHeight = 82.dp
+
 /** A real, stationary focus target. Left and Right change the title inside it, so even the
  * last title and short rows stay on the same axis. Up and Down remain normal TV focus moves. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun CinemaRow(
     items: List<MetaPreview>,
@@ -67,6 +72,12 @@ internal fun CinemaRow(
     val layer = LocalTraceLayer.current
     val coords = remember { arrayOfNulls<LayoutCoordinates>(1) }
     var focused by remember { mutableStateOf(false) }
+    val vertical = LocalBringIntoViewSpec.current as? CinemaScrollSpec
+    // Cancel immediately on another focus move. Horizontal selection stays in
+    // this same surface and never restarts vertical scrolling.
+    LaunchedEffect(focused, vertical) {
+        if (focused && vertical != null) coords[0]?.let { vertical.reveal(it) }
+    }
     var cursor by rememberSaveable(trace) { mutableIntStateOf(0) }
     var selectedId by rememberSaveable(trace) { mutableStateOf<String?>(null) }
     val last = items.lastIndex + if (action != null) 1 else 0
@@ -108,7 +119,16 @@ internal fun CinemaRow(
 
     val portrait = height * (2f / 3f)
     val expanded = height * (16f / 9f)
-    val width = animateDpAsState(if (focused) expanded else portrait, motionSpec(230), label = "cinema width")
+    // A single transition keeps the outgoing synopsis from disappearing in one
+    // layout pass and pulling the incoming row up by its entire height.
+    val target = if (focused) 1f else 0f
+    // With reduced motion, apply both caption sizes in the focus pass, before
+    // measuring the destination. A zero-duration animation still waits a frame.
+    val expansion = if (LocalReduceMotion.current) rememberUpdatedState(target)
+        else animateFloatAsState(target, motionSpec(ROW_CHANGE_MS), label = "cinema focus")
+    val width = remember(expansion, portrait, expanded) {
+        derivedStateOf { portrait + (expanded - portrait) * expansion.value }
+    }
     val scroll = animateFloatAsState(index.toFloat(), motionSpec(230), label = "cinema scroll")
     val c = Vyrk.colors
     val gap = 11.dp
@@ -214,13 +234,23 @@ internal fun CinemaRow(
                     CinemaCard(card, if (focused) expanded else portrait, height, wide = focused)
                 }
                 if (autoPreview && focused && meta != null) {
-                    com.vyrk.tv.ui.preview.HeaderTrailer(meta, full, sound, Modifier.fillMaxSize())
+                    com.vyrk.tv.ui.preview.HeaderTrailer(meta, full, sound, Modifier.fillMaxSize(), cinema = true)
                 }
             }
         }
-        if (focused) {
+        // Avoid composing the incoming text on the keypress frame when the
+        // caption is still fully clipped. Keep the old text until it closes.
+        val showCaption by remember(expansion) { derivedStateOf { expansion.value > 0f } }
+        if (showCaption) {
             Crossfade(meta, animationSpec = motionSpec(200), label = "cinema description",
-                modifier = Modifier.padding(start = inset, end = inset).fillMaxWidth().height(82.dp)) { title ->
+                modifier = Modifier.padding(horizontal = inset).fillMaxWidth().clipToBounds()
+                    .layout { measurable, constraints ->
+                        // Measure the text at full size. Only the space reserved in the
+                        // list and the clip change while the row expands or contracts.
+                        val caption = measurable.measure(constraints)
+                        val visible = (captionHeight * expansion.value).roundToPx()
+                        layout(caption.width, visible) { caption.place(0, 0) }
+                    }.height(captionHeight)) { title ->
                 if (title != null) CinemaCaption(title, if (title == meta) full else null)
             }
         }

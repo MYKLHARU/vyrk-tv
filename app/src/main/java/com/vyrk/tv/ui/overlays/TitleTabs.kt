@@ -216,7 +216,7 @@ private fun FactTable(rows: List<Pair<String, String>>, modifier: Modifier) {
 }
 
 @Composable
-private fun detailRows(meta: MetaPreview, full: MetaItem?, tmdb: TmdbDetails?, facts: CardFacts): List<Pair<String, String>> {
+internal fun detailRows(meta: MetaPreview, full: MetaItem?, tmdb: TmdbDetails?, facts: CardFacts): List<Pair<String, String>> {
     val series = meta.type == "series"
     val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
     val crew = tmdb?.credits?.crew.orEmpty()
@@ -497,12 +497,13 @@ private fun ExtraCard(x: TitleExtras.Extra, trace: String, modifier: Modifier, o
  * plays (OK opens it in YouTube, Back closes it; see InfoPage).
  */
 @Composable
-internal fun ExtraPlayer(x: TitleExtras.Extra) {
+internal fun ExtraPlayer(x: TitleExtras.Extra, cinema: Boolean) {
     val c = Vyrk.colors
     var state by remember(x.key) { mutableStateOf(com.vyrk.tv.ui.preview.TrailerState.LOADING) }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         if (state != com.vyrk.tv.ui.preview.TrailerState.REFUSED) {
-            com.vyrk.tv.ui.preview.YouTubeTrailer(x.key, muted = false, modifier = Modifier.fillMaxSize()) { state = it }
+            com.vyrk.tv.ui.preview.YouTubeTrailer(x.key, muted = false, modifier = Modifier.fillMaxSize(),
+                cinema = cinema && x.type.equals("trailer", ignoreCase = true)) { state = it }
         } else {
             Text(str(R.string.extra_refused), style = Vyrk.type.titleL, color = c.text, modifier = Modifier.align(Alignment.Center).padding(48.dp))
         }

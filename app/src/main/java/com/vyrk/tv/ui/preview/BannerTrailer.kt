@@ -30,16 +30,17 @@ import com.vyrk.core.catalog.BannerSource
 import com.vyrk.tv.ui.theme.motionSpec
 import kotlinx.coroutines.delay
 
+internal const val CINEMA_VOLUME_PERCENT = 50
+internal const val CINEMA_ZOOM = 1.08f
+
 /** A new instance belongs to one visible feature only. Never carry audio into another title. */
 class BannerPlayback(sources: List<BannerSource>) {
     private var remaining by mutableStateOf(sources)
     val source get() = remaining.firstOrNull()
-    var muted by mutableStateOf(true)
     var playing by mutableStateOf(false)
     fun stop(source: BannerSource, failed: Boolean) {
         if (this.source != source) return
         playing = false
-        muted = true
         remaining = if (failed) remaining.drop(1) else emptyList()
     }
 }
@@ -55,7 +56,10 @@ fun BannerTrailer(playback: BannerPlayback) {
         var ratio by remember { mutableFloatStateOf(16f / 9f) }
         val alpha by animateFloatAsState(if (playback.playing) 1f else 0f, motionSpec(430), label = "trailer reveal")
         LaunchedEffect(playback.playing) {
-            if (!playback.playing) { delay(13_000); playback.stop(source, failed = true) }
+            if (!playback.playing) {
+                delay(13_000L + if (source.youtube) EMBED_STARTUP_MS else 0L)
+                playback.stop(source, failed = true)
+            }
         }
         fun started() { if (source == playback.source) playback.playing = true }
         fun stopped(failed: Boolean) = playback.stop(source, failed)
@@ -65,7 +69,7 @@ fun BannerTrailer(playback: BannerPlayback) {
             val w = maxOf(maxWidth, maxHeight * ratio)
             Box(Modifier.requiredSize(w, w / ratio)) {
                 if (source.youtube) {
-                    YouTubeTrailer(source.value, playback.muted, Modifier.fillMaxSize(), onEnd = { stopped(false) }) {
+                    YouTubeTrailer(source.value, muted = false, modifier = Modifier.fillMaxSize(), cinema = true, onEnd = { stopped(false) }) {
                         when (it) {
                             TrailerState.PLAYING -> started()
                             TrailerState.REFUSED -> stopped(true)
@@ -73,7 +77,7 @@ fun BannerTrailer(playback: BannerPlayback) {
                         }
                     }
                 } else {
-                    FileTrailer(source.value, playback.muted, { ratio = it }, ::started, ::stopped)
+                    FileTrailer(source.value, { ratio = it }, ::started, ::stopped)
                 }
             }
         }
@@ -82,7 +86,7 @@ fun BannerTrailer(playback: BannerPlayback) {
 
 /** TextureView keeps the parent crop, corner radius, fade and foreground Compose controls. */
 @Composable
-private fun FileTrailer(url: String, muted: Boolean, onRatio: (Float) -> Unit, onFrame: () -> Unit, onStop: (Boolean) -> Unit) {
+private fun FileTrailer(url: String, onRatio: (Float) -> Unit, onFrame: () -> Unit, onStop: (Boolean) -> Unit) {
     val context = LocalContext.current
     val player = remember(url) { ExoPlayer.Builder(context.applicationContext).build() }
     DisposableEffect(player) {
@@ -99,7 +103,7 @@ private fun FileTrailer(url: String, muted: Boolean, onRatio: (Float) -> Unit, o
                 if (playbackState == Player.STATE_ENDED) onStop(false)
             }
         }
-        player.volume = if (muted) 0f else 1f
+        player.volume = CINEMA_VOLUME_PERCENT / 100f
         player.addListener(listener)
         player.setMediaItem(MediaItem.fromUri(url))
         player.prepare()
@@ -110,13 +114,12 @@ private fun FileTrailer(url: String, muted: Boolean, onRatio: (Float) -> Unit, o
             player.release()
         }
     }
-    LaunchedEffect(player, muted) { player.volume = if (muted) 0f else 1f }
     AndroidView(
         factory = { ctx -> TextureView(ctx).apply {
             isFocusable = false
             isClickable = false
             player.setVideoTextureView(this)
         } },
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = CINEMA_ZOOM; scaleY = CINEMA_ZOOM },
     )
 }

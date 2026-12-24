@@ -53,7 +53,7 @@
     <string name="backup_when_needed">Quando serve</string>
     <string name="badge_new">Nuovo</string>
     <string name="banner_autoplay">Riproduci i trailer in evidenza</string>
-    <string name="banner_autoplay_desc">Avvia senza audio i trailer disponibili nel banner</string>
+    <string name="banner_autoplay_desc">Riproduci i trailer in primo piano a metà volume</string>
     <string name="because_you_watched">Perché hai guardato %1$s</string>
     <string name="bg_box">Riquadro</string>
     <string name="bg_shadow">Ombra</string>
@@ -240,7 +240,7 @@
     <string name="more_info">Altre informazioni</string>
     <string name="move_down">Sposta giù</string>
     <string name="move_up">Sposta su</string>
-    <string name="mute_trailer">Disattiva audio del trailer</string>
+    <string name="movie_details">Dettagli del film</string>
     <string name="nav_sounds">Suoni di navigazione</string>
     <string name="nav_sounds_desc">Clic leggeri quando ti muovi e selezioni con il telecomando</string>
     <string name="needs_streaming_server">Richiede il server di streaming locale di Stremio, che VYRK non include. Viene ignorato.</string>
@@ -350,6 +350,7 @@
     <string name="season_watched">%1$d di %2$d visti</string>
     <string name="seasons_count">%1$d stagioni</string>
     <string name="see_all">Vedi tutti</string>
+    <string name="series_details">Dettagli della serie</string>
     <string name="session_expired">La tua sessione Stremio è scaduta. I tuoi dati sono conservati. Ricollegati per sincronizzare.</string>
     <string name="setting_chapter_markers">Indicatori dei capitoli</string>
     <string name="setting_skip_intro">Salta sigla</string>
@@ -479,7 +480,6 @@
     <string name="type_movie">Film</string>
     <string name="type_series">Serie</string>
     <string name="unknown">Sconosciuto</string>
-    <string name="unmute_trailer">Attiva audio del trailer</string>
     <string name="up_next">Prossimo</string>
     <string name="up_next_in">A seguire: %1$s tra %2$d s</string>
     <string name="up_to_date">Hai l\'ultima versione.</string>

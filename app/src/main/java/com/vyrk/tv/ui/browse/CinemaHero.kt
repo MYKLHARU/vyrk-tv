@@ -1,6 +1,5 @@
 package com.vyrk.tv.ui.browse
 
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.focusProperties
@@ -20,8 +19,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.vyrk.tv.ui.theme.motionSpec
@@ -30,7 +27,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import com.vyrk.tv.ui.components.VyrkIconButton
-import com.vyrk.tv.ui.preview.BannerPlayback
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -81,7 +77,6 @@ internal fun CinemaHero(
     height: Dp,
     hasProgress: Boolean,
     inLibrary: Boolean,
-    playback: BannerPlayback?,
     watchReq: FocusRequester,
     onWatch: () -> Unit,
     onInfo: () -> Unit,
@@ -97,14 +92,6 @@ internal fun CinemaHero(
     val title = full?.name?.takeIf { it.isNotBlank() } ?: meta.name
     val titleKey = com.vyrk.core.art.Artwork.titleKey(meta.type, meta.id)
     val buttonHeight = 38.dp
-    val audioReq = remember { FocusRequester() }
-    val nextReq = remember { FocusRequester() }
-    val soundAvailable = playback?.source != null
-    var soundFocused by remember { androidx.compose.runtime.mutableStateOf(false) }
-    // Keep a focused speaker mounted until Play takes focus, or the TV moves to the tab bar.
-    LaunchedEffect(soundAvailable) {
-        if (!soundAvailable && soundFocused) watchReq.tryRequestFocus()
-    }
     Box(
         Modifier.fillMaxWidth().height(height).padding(horizontal = Dimens.screenMargin + HERO_INSET)
             .onFocusChanged { onFocusChanged(it.hasFocus) }
@@ -125,18 +112,6 @@ internal fun CinemaHero(
     ) {
         com.vyrk.tv.ui.components.VyrkMark(22.dp, accent = c.gold, highlight = c.goldHighlight,
             modifier = Modifier.padding(top = 19.dp))
-        if (soundAvailable || soundFocused) {
-            val muted = playback?.muted ?: true
-            VyrkIconButton(
-                if (muted) R.drawable.ic_banner_muted else R.drawable.ic_audio,
-                str(if (muted) R.string.unmute_trailer else R.string.mute_trailer),
-                onClick = { playback?.muted = !muted }, size = 34.dp,
-                modifier = Modifier.align(Alignment.TopEnd).padding(top = 17.dp)
-                    .focusRequester(audioReq).onFocusChanged { soundFocused = it.isFocused }
-                    .focusProperties { down = if (carousel) nextReq else watchReq; left = watchReq }
-                    .traceFocus("hero:sound"),
-            )
-        }
         Column(Modifier.align(Alignment.BottomStart).fillMaxHeight().padding(top = 48.dp, bottom = 22.dp)
             .width(500.dp), verticalArrangement = Arrangement.Bottom) {
             if (art.logos.isEmpty() && !art.logosLoading) {
@@ -167,9 +142,7 @@ internal fun CinemaHero(
                     if (inLibrary) R.drawable.ic_check else R.drawable.ic_plus,
                     str(if (inLibrary) R.string.remove_from_library else R.string.add_to_library),
                     onClick = onLibrary, onLongClick = onMenu, size = buttonHeight, active = inLibrary,
-                    modifier = Modifier.focusProperties {
-                        if (!carousel && soundAvailable) right = audioReq
-                    }.traceFocus("hero:library"),
+                    modifier = Modifier.traceFocus("hero:library"),
                 )
             }
         }
@@ -187,9 +160,7 @@ internal fun CinemaHero(
                 VyrkIconButton(R.drawable.ic_left, str(R.string.back) + " · " + items[(index + items.size - 1) % items.size].name,
                     onClick = onPrev, size = 34.dp, modifier = Modifier.traceFocus("hero:previous"))
                 VyrkIconButton(R.drawable.ic_right, str(R.string.next) + " · " + items[(index + 1) % items.size].name,
-                    onClick = onNext, size = 34.dp, modifier = Modifier.focusRequester(nextReq)
-                        .focusProperties { if (soundAvailable) { up = audioReq; right = audioReq } }
-                        .traceFocus("hero:next"))
+                    onClick = onNext, size = 34.dp, modifier = Modifier.traceFocus("hero:next"))
             }
         }
     }

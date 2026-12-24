@@ -2,6 +2,16 @@
 
 All user-visible changes. Versions follow `vX.Y.Z` tags.
 
+## Unreleased
+
+## v0.1.79
+
+- **One scrolling Cinema info page on Android TV.** Press Down from Play to reach seasons and episodes below the title details. Play shows which episode will start. Press Back to return to Play.
+- **Animated featured artwork.** The banner gently pans and zooms until the trailer starts. Turn on Reduce motion to keep the artwork still.
+- Featured trailers start with sound at half volume, fill the banner with a slightly tighter crop and hide YouTube playback controls. The speaker button is gone. You can turn off featured trailers in Settings under Previews.
+- The episode grid fits multiple cards across the TV and shows season progress. Hold OK or press Menu for watched actions.
+- Up and Down move between Cinema rows faster. The selected card and synopsis now expand and close together. Classic keeps its original layout.
+
 ## v0.1.78
 
 - **New Cinema rows on Android TV.** Press Left or Right to slide posters past a fixed white frame. The selected title expands into a wide card with its details and synopsis underneath. Press Up or Down to switch rows. Each row remembers where you were.

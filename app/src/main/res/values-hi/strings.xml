@@ -53,7 +53,7 @@
     <string name="backup_when_needed">ज़रूरत पड़ने पर</string>
     <string name="badge_new">नया</string>
     <string name="banner_autoplay">फ़ीचर्ड ट्रेलर अपने आप चलाएँ</string>
-    <string name="banner_autoplay_desc">उपलब्ध ट्रेलर बैनर में बिना आवाज़ के शुरू करें</string>
+    <string name="banner_autoplay_desc">बैनर में ट्रेलर आधी आवाज़ पर चलाएँ</string>
     <string name="because_you_watched">क्योंकि आपने %1$s देखा</string>
     <string name="bg_box">बॉक्स</string>
     <string name="bg_shadow">छाया</string>
@@ -240,7 +240,7 @@
     <string name="more_info">और जानकारी</string>
     <string name="move_down">नीचे ले जाएँ</string>
     <string name="move_up">ऊपर ले जाएँ</string>
-    <string name="mute_trailer">ट्रेलर की आवाज़ बंद करें</string>
+    <string name="movie_details">फ़िल्म की जानकारी</string>
     <string name="nav_sounds">नेविगेशन ध्वनियाँ</string>
     <string name="nav_sounds_desc">रिमोट से चलने और चुनने पर हल्की क्लिक</string>
     <string name="needs_streaming_server">इसके लिए Stremio का लोकल स्ट्रीमिंग सर्वर चाहिए, जो VYRK में नहीं है। इसे छोड़ दिया गया है।</string>
@@ -350,6 +350,7 @@
     <string name="season_watched">%2$d में से %1$d देखे</string>
     <string name="seasons_count">%1$d सीज़न</string>
     <string name="see_all">सभी देखें</string>
+    <string name="series_details">सीरीज़ की जानकारी</string>
     <string name="session_expired">आपका Stremio सत्र समाप्त हो गया। आपका डेटा सुरक्षित है। सिंक के लिए फिर से जोड़ें।</string>
     <string name="setting_chapter_markers">अध्याय चिह्न</string>
     <string name="setting_skip_intro">इंट्रो छोड़ें</string>
@@ -479,7 +480,6 @@
     <string name="type_movie">फ़िल्म</string>
     <string name="type_series">सीरीज़</string>
     <string name="unknown">अज्ञात</string>
-    <string name="unmute_trailer">ट्रेलर की आवाज़ चालू करें</string>
     <string name="up_next">अगला</string>
     <string name="up_next_in">आगे: %1$s, %2$d सेकंड में</string>
     <string name="up_to_date">आपके पास नया संस्करण है।</string>
