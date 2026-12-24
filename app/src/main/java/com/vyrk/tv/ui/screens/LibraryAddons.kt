@@ -116,10 +116,11 @@ fun LibraryScreen(session: ProfileSession, onPlay: (MetaPreview, Origin?) -> Uni
     val cardReq = remember { FocusRequester() }
     val gap = remember(items) { derivedStateOf { on?.takeIf { (id, _) -> items.none { it.id == id } }?.second?.coerceAtMost(items.lastIndex) } }.value
     val uncovered = app.overlays.isEmpty()
+    LaunchedEffect(app.focusTabsTick) { on = null } // Back went to the tabs
     LaunchedEffect(gap, uncovered) {
-        if (gap == null || !uncovered || app.navFocused) return@LaunchedEffect
-        withFrameNanos { }
-        if (gap >= 0) cardReq.tryRequestFocus() else { on = null; stateReq.tryRequestFocus() }
+        if (gap == null || !uncovered) return@LaunchedEffect
+        // Android gives a lost focus to the tabs, which can come after the first try. Once one lands, [gap] is null and this stops.
+        repeat(5) { withFrameNanos { }; (if (gap >= 0) cardReq else stateReq).tryRequestFocus() }
     }
     val offGrid = Modifier.onFocusChanged { if (it.hasFocus) on = null }
     Column(Modifier.fillMaxSize().padding(horizontal = Dimens.screenMargin, vertical = 12.dp)) {

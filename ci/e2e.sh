@@ -751,6 +751,8 @@ if until_focus KEYCODE_DPAD_RIGHT '^tab:library$' 8; then
   shot library-episodes-left
   if on_screen library-episodes-left 'content-desc="VYRK Season Fixture[^"]*, 1 left"'; then log "ok: its Library poster says 1 left"
   else fail "its Library poster doesn't say 1 left"; fi
+  if grep -q '✓, New' "$OUT/library-episodes-left.xml"; then fail "a show is marked New and watched at once"
+  else log "ok: no show is marked both New and watched"; fi
 
   # Library filters: the show just started is the only one in progress; its genre is offered; Clear
   # brings the others back.

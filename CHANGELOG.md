@@ -19,6 +19,7 @@ All user-visible changes. Versions follow `vX.Y.Z` tags.
 - **Mark watched works on a whole series.** It now ticks every episode that has aired, here and in your Stremio account, instead of only flagging the series. A series you're partway through offers "Mark watched" rather than "Mark unwatched".
   - Pressed by mistake? "Mark unwatched" puts your earlier ticks back until VYRK is restarted. After that, it clears every tick of a finished series.
   - When a title leaves the Library page you're looking at, the remote moves to the next one.
+- **Titles opened from a link keep their name.** Adding one to your library, for example from your TV's home screen, could save it without a name.
 - **A clock in the top bar.** The time is in the corner on Home and every other page with the bar, in your TV's 12 or 24-hour format. It is right as soon as the TV wakes; so is the title page's clock, which could be a few seconds behind. If long tab names leave no room, the clock goes and Search stays.
 - **New badges now appear.** A series in your library is marked New when an episode has aired since you last watched it. VYRK misread the answer it gets about new episodes, so the badge never showed.
   - The badge goes as soon as you watch the episode or mark it watched, here or on another device once your library syncs.

@@ -89,7 +89,8 @@ fun posterState(item: LibraryItem?, newIds: Set<String>, left: Int = 0): PosterS
     PosterState(
         progress = if (item?.isInContinueWatching == true) item.progress else 0f,
         // Stremio counts a series as watched from its first episode; with some left, it isn't yet.
-        watched = item?.watched == true && left == 0,
+        // An episode can be New before the saved episode list, which [left] counts, has it.
+        watched = item?.watched == true && left == 0 && newIds.isEmpty(),
         isNew = newIds.isNotEmpty(),
         left = left,
     )

@@ -244,7 +244,9 @@ fun InfoPage(o: Overlay.Info) {
                             onTextLayout = { synopsisCut = it.hasVisualOverflow })
                         Spacer(Modifier.height(18.dp))
                     }
-                    HeroActions(meta, item, isSeries, playReq, onPlay = {
+                    // A title opened from a link is only an ID until its details load: the library saves its name.
+                    val named = if (meta.name.isNotBlank()) meta else full?.toPreview()?.copy(id = meta.id, type = meta.type) ?: meta
+                    HeroActions(named, item, isSeries, playReq, onPlay = {
                         val ranked = (sources as? SourcesState.Ready)?.ranked
                         Playback.start(activity, graph, session, meta, ranked = if (isSeries) null else ranked, origin = o.origin)
                     }, onTrailer = { closeOverlay(app, o); app.preview = meta })
