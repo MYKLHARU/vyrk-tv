@@ -30,7 +30,7 @@ import com.vyrk.tv.ui.theme.Vyrk
 
 /** 16:9 trailer card shown over the page. It never takes focus. */
 @Composable
-fun PreviewCard(meta: MetaPreview, sound: Boolean, modifier: Modifier = Modifier) {
+fun PreviewCard(meta: MetaPreview, sound: Boolean, modifier: Modifier = Modifier, cinema: Boolean = false) {
     val session = LocalSession.current ?: return
     val full by produceMeta(session, meta)
     val yt = full?.youtubeTrailerId ?: meta.trailerStreams.firstNotNullOfOrNull { it.ytId }
@@ -44,7 +44,9 @@ fun PreviewCard(meta: MetaPreview, sound: Boolean, modifier: Modifier = Modifier
                 when {
                     yt == null && full != null -> Text(str(R.string.no_trailer), style = Vyrk.type.bodyM, color = c.textSecondary, modifier = Modifier.align(Alignment.Center))
                     state == TrailerState.REFUSED -> Text(str(R.string.trailer_refused), style = Vyrk.type.bodyM, color = c.text, modifier = Modifier.align(Alignment.Center).padding(12.dp))
-                    yt != null -> YouTubeTrailer(yt, muted = !sound, modifier = Modifier.fillMaxSize()) { state = it }
+                    yt != null -> androidx.compose.runtime.key(yt) {
+                        YouTubeTrailer(yt, muted = !sound, modifier = Modifier.fillMaxSize(), cinema = cinema) { state = it }
+                    }
                 }
             }
             Box(Modifier.height(10.dp))

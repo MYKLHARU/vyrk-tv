@@ -53,7 +53,7 @@
     <string name="backup_when_needed">Si nécessaire</string>
     <string name="badge_new">Nouveau</string>
     <string name="banner_autoplay">Lecture automatique des bandes-annonces</string>
-    <string name="banner_autoplay_desc">Lancer les bandes-annonces disponibles sans son dans la bannière</string>
+    <string name="banner_autoplay_desc">Lire les bandes-annonces de la bannière à mi-volume</string>
     <string name="because_you_watched">Parce que vous avez regardé %1$s</string>
     <string name="bg_box">Encadré</string>
     <string name="bg_shadow">Ombre</string>
@@ -240,7 +240,6 @@
     <string name="more_info">Plus d\'infos</string>
     <string name="move_down">Descendre</string>
     <string name="move_up">Monter</string>
-    <string name="mute_trailer">Couper le son de la bande-annonce</string>
     <string name="nav_sounds">Sons de navigation</string>
     <string name="nav_sounds_desc">Des clics doux quand vous naviguez et validez avec la télécommande</string>
     <string name="needs_streaming_server">Nécessite le serveur de streaming local de Stremio, que VYRK n\'inclut pas. Il est ignoré.</string>
@@ -479,7 +478,6 @@
     <string name="type_movie">Film</string>
     <string name="type_series">Série</string>
     <string name="unknown">Inconnu</string>
-    <string name="unmute_trailer">Activer le son de la bande-annonce</string>
     <string name="up_next">À suivre</string>
     <string name="up_next_in">À suivre : %1$s dans %2$d s</string>
     <string name="up_to_date">Vous avez la dernière version.</string>

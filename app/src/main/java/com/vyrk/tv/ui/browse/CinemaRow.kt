@@ -234,7 +234,7 @@ internal fun CinemaRow(
                     CinemaCard(card, if (focused) expanded else portrait, height, wide = focused)
                 }
                 if (autoPreview && focused && meta != null) {
-                    com.vyrk.tv.ui.preview.HeaderTrailer(meta, full, sound, Modifier.fillMaxSize())
+                    com.vyrk.tv.ui.preview.HeaderTrailer(meta, full, sound, Modifier.fillMaxSize(), cinema = true)
                 }
             }
         }

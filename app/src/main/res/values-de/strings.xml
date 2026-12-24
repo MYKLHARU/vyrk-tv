@@ -53,7 +53,7 @@
     <string name="backup_when_needed">Bei Bedarf</string>
     <string name="badge_new">Neu</string>
     <string name="banner_autoplay">Trailer im Banner automatisch abspielen</string>
-    <string name="banner_autoplay_desc">Verfügbare Trailer im Banner stumm starten</string>
+    <string name="banner_autoplay_desc">Trailer im Banner mit halber Lautstärke abspielen</string>
     <string name="because_you_watched">Weil du %1$s gesehen hast</string>
     <string name="bg_box">Kasten</string>
     <string name="bg_shadow">Schatten</string>
@@ -240,7 +240,6 @@
     <string name="more_info">Mehr Infos</string>
     <string name="move_down">Nach unten</string>
     <string name="move_up">Nach oben</string>
-    <string name="mute_trailer">Trailer stummschalten</string>
     <string name="nav_sounds">Navigationstöne</string>
     <string name="nav_sounds_desc">Sanfte Klicks beim Bewegen und Auswählen mit der Fernbedienung</string>
     <string name="needs_streaming_server">Braucht Stremios lokalen Streaming-Server, den VYRK nicht enthält. Es wird übersprungen.</string>
@@ -479,7 +478,6 @@
     <string name="type_movie">Film</string>
     <string name="type_series">Serie</string>
     <string name="unknown">Unbekannt</string>
-    <string name="unmute_trailer">Trailerton einschalten</string>
     <string name="up_next">Als Nächstes</string>
     <string name="up_next_in">Als Nächstes: %1$s in %2$d s</string>
     <string name="up_to_date">Du hast die neueste Version.</string>

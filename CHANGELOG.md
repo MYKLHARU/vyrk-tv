@@ -4,6 +4,8 @@ All user-visible changes. Versions follow `vX.Y.Z` tags.
 
 ## Unreleased
 
+- Cinema's featured trailers play automatically at half volume. The banner has no speaker button. Turn off featured trailers in Settings under Previews to keep the artwork still.
+- Cinema zooms trailers in slightly and hides YouTube playback controls. The Episodes tab fits multiple cards across the TV and keeps watched actions available with Menu or a long press on OK.
 - In Cinema on Android TV, Up and Down move between rows faster. The card and synopsis now expand and close together so the next row slides into place without a sudden jump.
 
 ## v0.1.78

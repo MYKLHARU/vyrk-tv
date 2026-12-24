@@ -53,7 +53,7 @@
     <string name="backup_when_needed">When needed</string>
     <string name="badge_new">New</string>
     <string name="banner_autoplay">Autoplay featured trailers</string>
-    <string name="banner_autoplay_desc">Start muted in the banner when a trailer is available</string>
+    <string name="banner_autoplay_desc">Play featured trailers with sound at half volume</string>
     <string name="because_you_watched">Because you watched %1$s</string>
     <string name="bg_box">Box</string>
     <string name="bg_shadow">Shadow</string>
@@ -240,7 +240,6 @@
     <string name="more_info">More info</string>
     <string name="move_down">Move down</string>
     <string name="move_up">Move up</string>
-    <string name="mute_trailer">Mute trailer</string>
     <string name="nav_sounds">Navigation sounds</string>
     <string name="nav_sounds_desc">Soft clicks when you move and select with the remote</string>
     <string name="needs_streaming_server">Needs Stremio\'s local streaming server, which VYRK doesn\'t include. It is skipped.</string>
@@ -479,7 +478,6 @@
     <string name="type_movie">Movie</string>
     <string name="type_series">Series</string>
     <string name="unknown">Unknown</string>
-    <string name="unmute_trailer">Unmute trailer</string>
     <string name="up_next">Up next</string>
     <string name="up_next_in">Up next: %1$s in %2$d s</string>
     <string name="up_to_date">You have the latest version.</string>

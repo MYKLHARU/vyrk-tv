@@ -93,7 +93,6 @@ import com.vyrk.tv.ui.components.Tag
 import com.vyrk.tv.ui.components.VyrkButton
 import com.vyrk.tv.ui.components.VyrkChip
 import com.vyrk.tv.ui.components.VyrkIconButton
-import com.vyrk.tv.ui.components.WrapRow
 import com.vyrk.tv.ui.str
 import com.vyrk.tv.ui.theme.Dimens
 import com.vyrk.tv.ui.theme.Vyrk
@@ -265,7 +264,8 @@ fun InfoPage(o: Overlay.Info) {
                     val inside = Modifier.padding(horizontal = Dimens.screenMargin)
                     when (shownTab) {
                         InfoTab.EPISODES -> Column(inside.fillMaxSize().padding(top = 14.dp)) {
-                            SeasonGuide(full, details.loading, item, sstate.newEpisodes[meta.id].orEmpty(), settings.blurUnwatched, onPlay = { v ->
+                            SeasonGuide(full, details.loading, item, sstate.newEpisodes[meta.id].orEmpty(), settings.blurUnwatched,
+                                cinema = settings.browseTheme == com.vyrk.tv.data.BrowseTheme.CINEMA, onPlay = { v ->
                                 Playback.start(activity, graph, session, meta, videoId = v.id, origin = o.origin)
                             }, onMark = { videos, watched -> full?.let { session.markVideos(it, videos, watched) } })
                         }
@@ -286,7 +286,7 @@ fun InfoPage(o: Overlay.Info) {
         Text(name, style = Vyrk.type.headlineS, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = Dimens.screenMargin, top = 18.dp, end = 160.dp).graphicsLayer { alpha = progress() })
         com.vyrk.tv.ui.components.Clock(Modifier.align(Alignment.TopEnd).padding(top = 18.dp, end = Dimens.screenMargin))
-        playingExtra?.let { x -> ExtraPlayer(x) }
+        playingExtra?.let { x -> ExtraPlayer(x, cinema = settings.browseTheme == com.vyrk.tv.data.BrowseTheme.CINEMA) }
     }
 }
 
@@ -499,7 +499,8 @@ private fun SourcesPane(state: SourcesState, firstReq: FocusRequester, onRefresh
 }
 
 @Composable
-private fun SeasonGuide(meta: MetaItem?, loading: Boolean, item: LibraryItem?, newIds: Set<String>, blurUnwatched: Boolean, onPlay: (Video) -> Unit, onMark: (List<Video>, Boolean) -> Unit) {
+private fun SeasonGuide(meta: MetaItem?, loading: Boolean, item: LibraryItem?, newIds: Set<String>, blurUnwatched: Boolean,
+                        cinema: Boolean, onPlay: (Video) -> Unit, onMark: (List<Video>, Boolean) -> Unit) {
     val c = Vyrk.colors
     // Finished without matching metadata: say so instead of showing "Loading…" forever.
     if (meta == null) { Text(str(if (loading) R.string.loading else R.string.no_episodes), style = Vyrk.type.bodyM, color = c.textMuted); return }
@@ -509,8 +510,8 @@ private fun SeasonGuide(meta: MetaItem?, loading: Boolean, item: LibraryItem?, n
     val upNextId = remember(meta.id, item, wb) { EpisodeGuide.upNextId(meta.videos, item, wb, now) }
     val seasonProgress = remember(meta, item?.state?.watched) { EpisodeGuide.progress(meta.videos, wb, now) }
     var season by remember(meta.id) { mutableStateOf(EpisodeGuide.startSeason(meta.videos, item, upNextId)) }
-    var menuFor by remember { mutableStateOf<String?>(null) }
-    val eps = meta.videos.filter { it.season == season }.sortedBy { it.episode ?: 0 }
+    var menuFor by remember(meta.id, season) { mutableStateOf<String?>(null) }
+    val eps = remember(meta.videos, season) { meta.videos.filter { it.season == season }.sortedBy { it.episode ?: 0 } }
     // Seasons as tabs: the open one is a raised pill with an accent edge; remote focus is lit with the accent.
     // Up from the episodes lands on the open season, kept in view, not on whichever tab sits above.
     val seasonReq = remember { FocusRequester() }
@@ -538,31 +539,35 @@ private fun SeasonGuide(meta: MetaItem?, loading: Boolean, item: LibraryItem?, n
     )
     if (facts.isNotEmpty()) Text(facts.joinToString("  ·  "), style = Vyrk.type.bodyS, color = c.stageTextSecondary, maxLines = 1, modifier = Modifier.padding(start = 16.dp, top = 4.dp))
     Spacer(Modifier.height(8.dp))
-    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
-    // Open a season at its next episode, so it is the first thing in view.
-    LaunchedEffect(season, upNextId) {
-        val i = eps.indexOfFirst { it.id == upNextId }
-        if (i >= 0) listState.scrollToItem(i) else listState.scrollToItem(0)
-    }
-    LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(start = 2.dp, end = 2.dp, top = 2.dp, bottom = 24.dp)) {
-        items(eps, key = { it.id }) { v ->
-            val watched = wb?.getVideo(v.id) == true
-            val released = EpisodeGuide.releasedAt(v)
-            val future = released != null && released > now
-            val progress = if (item?.state?.videoId == v.id && item.isInContinueWatching) item.progress else 0f
-            val date = released?.let { (if (future) java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT) else java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM)).format(java.util.Date(it)) }
-            Column {
-                EpisodeCard(
-                    v, watched = watched, progress = progress, upNext = v.id == upNextId, isNew = v.id in newIds, future = future,
-                    date = date?.let { if (future) str(R.string.airs_on, it) else it }, blur = blurUnwatched && !watched,
-                    onClick = { if (!future) onPlay(v) }, onMenu = { menuFor = if (menuFor == v.id) null else v.id },
-                )
-                if (menuFor == v.id) WrapRow(modifier = Modifier.padding(top = 6.dp, start = 4.dp), spacing = 6.dp) {
-                    VyrkButton(str(if (watched) R.string.mark_unwatched else R.string.mark_watched), modifier = Modifier.traceFocus("episode:mark"), onClick = { onMark(listOf(v), !watched); menuFor = null })
-                    VyrkButton(str(R.string.mark_previous_watched), modifier = Modifier.traceFocus("episode:mark_previous"), onClick = { onMark(LibraryRules.videosUpTo(meta, v), true); menuFor = null })
-                    VyrkButton(str(R.string.mark_season_unwatched), modifier = Modifier.traceFocus("episode:mark_season"), onClick = { onMark(eps, false); menuFor = null })
-                }
+    val episode: @Composable (Video, Modifier) -> Unit = { v, cell ->
+        val watched = wb?.getVideo(v.id) == true
+        val released = EpisodeGuide.releasedAt(v)
+        val future = released != null && released > now
+        val progress = if (item?.state?.videoId == v.id && item.isInContinueWatching) item.progress else 0f
+        val date = released?.let { (if (future) java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT) else java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM)).format(java.util.Date(it)) }
+        Column(cell) {
+            EpisodeCard(
+                v, watched = watched, progress = progress, upNext = v.id == upNextId, isNew = v.id in newIds, future = future,
+                date = date?.let { if (future) str(R.string.airs_on, it) else it }, blur = blurUnwatched && !watched,
+                cinema = cinema,
+                onClick = { if (!future) onPlay(v) }, onMenu = { menuFor = if (menuFor == v.id) null else v.id },
+            )
+            if (menuFor == v.id) EpisodeActions(cinema, v.displayTitle, onClose = { menuFor = null }) {
+                VyrkButton(str(if (watched) R.string.mark_unwatched else R.string.mark_watched), modifier = Modifier.traceFocus("episode:mark"), onClick = { onMark(listOf(v), !watched); menuFor = null })
+                VyrkButton(str(R.string.mark_previous_watched), modifier = Modifier.traceFocus("episode:mark_previous"), onClick = { onMark(LibraryRules.videosUpTo(meta, v), true); menuFor = null })
+                VyrkButton(str(R.string.mark_season_unwatched), modifier = Modifier.traceFocus("episode:mark_season"), onClick = { onMark(eps, false); menuFor = null })
             }
+        }
+    }
+    if (cinema) {
+        androidx.compose.runtime.key(meta.id, season) {
+            CinemaEpisodeGrid(eps, upNextId, seasonReq, episode)
+        }
+    } else {
+        val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+        LaunchedEffect(season, upNextId) { listState.scrollToItem(eps.indexOfFirst { it.id == upNextId }.coerceAtLeast(0)) }
+        LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(start = 2.dp, end = 2.dp, top = 2.dp, bottom = 24.dp)) {
+            items(eps, key = { it.id }) { episode(it, Modifier) }
         }
     }
 }
@@ -609,12 +614,13 @@ private fun SeasonTab(label: String, selected: Boolean, onClick: () -> Unit, tra
 @Composable
 private fun EpisodeCard(
     v: Video, watched: Boolean, progress: Float, upNext: Boolean, isNew: Boolean, future: Boolean, date: String?, blur: Boolean,
+    cinema: Boolean,
     onClick: () -> Unit, onMenu: () -> Unit,
 ) {
     val c = Vyrk.colors
     Surface(
         onClick = onClick, onLongClick = onMenu,
-        modifier = Modifier.focusHalo().fillMaxWidth().traceFocus("episode:${v.id}")
+        modifier = Modifier.focusHalo().then(if (cinema) Modifier.fillMaxSize() else Modifier.fillMaxWidth()).traceFocus("episode:${v.id}")
             .onPreviewKeyEvent { e -> if (e.type == KeyEventType.KeyUp && e.key == Key.Menu) { onMenu(); true } else false },
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(14.dp)),
         colors = ClickableSurfaceDefaults.colors(
@@ -628,7 +634,9 @@ private fun EpisodeCard(
         scale = ClickableSurfaceDefaults.scale(focusedScale = com.vyrk.tv.ui.theme.focusZoom(1.02f)),
         glow = ClickableSurfaceDefaults.glow(focusedGlow = androidx.tv.material3.Glow.None),
     ) {
-        Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (cinema) {
+            CinemaEpisodeFace(v, watched, progress, upNext, isNew, future, date, blur)
+        } else Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(144.dp, 81.dp).clip(RoundedCornerShape(9.dp)).background(Brush.linearGradient(listOf(c.stageSurface, c.stage)))) {
                 Text("E${v.episode ?: ""}", style = Vyrk.type.cinematicM, color = c.accent.copy(alpha = 0.55f), modifier = Modifier.align(Alignment.Center))
                 if (v.thumbnail != null) AsyncImage(v.thumbnail, null, contentScale = ContentScale.Crop,

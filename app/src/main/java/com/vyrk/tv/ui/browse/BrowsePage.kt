@@ -480,7 +480,7 @@ fun BrowsePage(
                     if (cinema) {
                         CinemaHero(
                             heroItems, index, heroFull, heroArt, heroH, hasProgress = progress,
-                            inLibrary = heroMeta?.let { library[it.id]?.inLibrary } == true, playback = playback,
+                            inLibrary = heroMeta?.let { library[it.id]?.inLibrary } == true,
                             watchReq = watchReq, onWatch = watch, onMenu = menu, onPrev = prev, onNext = next, onFocusChanged = focus,
                             onInfo = { heroMeta?.let { app.push(Overlay.Info(it, null)) } },
                             onLibrary = { heroMeta?.let { m ->
@@ -588,7 +588,7 @@ fun BrowsePage(
         // Preview card: below the bar, never takes focus; Back or any focus move closes it.
         if (active) app.preview?.let { pm ->
             androidx.activity.compose.BackHandler { app.preview = null }
-            com.vyrk.tv.ui.preview.PreviewCard(pm, sound = settings.previewSound, modifier = Modifier.padding(top = 12.dp, end = Dimens.screenMargin))
+            com.vyrk.tv.ui.preview.PreviewCard(pm, sound = settings.previewSound, cinema = cinema, modifier = Modifier.padding(top = 12.dp, end = Dimens.screenMargin))
         }
         // Title header over the wallpaper while a poster has focus.
         val fp = settledPoster
