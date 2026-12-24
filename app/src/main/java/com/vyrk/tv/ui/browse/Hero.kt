@@ -90,7 +90,7 @@ private const val WALLPAPER_FADE_MS = 700
  */
 @Composable
 fun Wallpaper(titleKey: String, urls: List<String>, modifier: Modifier = Modifier, framed: Boolean = false,
-              playback: BannerPlayback? = null) {
+              playback: BannerPlayback? = null, animateFeature: Boolean = false) {
     val c = Vyrk.colors
     val shade = c.shade
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -121,7 +121,7 @@ fun Wallpaper(titleKey: String, urls: List<String>, modifier: Modifier = Modifie
                 if (url != null) AsyncImage(
                     request(url), null, contentScale = ContentScale.Crop,
                     alignment = androidx.compose.ui.BiasAlignment(0f, -0.34f),
-                    modifier = Modifier.fillMaxSize().then(slowDrift(url)),
+                    modifier = Modifier.fillMaxSize().then(featureMotion(url, animateFeature && playback?.playing != true)),
                 )
             }
             if (playback != null) BannerTrailer(playback)
@@ -467,4 +467,23 @@ private fun slowDrift(key: String): Modifier {
         zoom.animateTo(1.06f, androidx.compose.animation.core.tween(30_000, easing = androidx.compose.animation.core.LinearOutSlowInEasing))
     }
     return Modifier.graphicsLayer { scaleX = zoom.value; scaleY = zoom.value }
+}
+
+/** Cinema artwork only. Freeze the current frame under video and when leaving the banner. */
+@Composable
+private fun featureMotion(url: String, active: Boolean): Modifier {
+    if (com.vyrk.tv.ui.theme.LocalReduceMotion.current) return Modifier
+    val pan = remember(url) { androidx.compose.animation.core.Animatable(0f) }
+    androidx.compose.runtime.LaunchedEffect(pan, active) {
+        if (!active) return@LaunchedEffect
+        // Settle into the shot, then coast back if the title has no playable trailer.
+        pan.animateTo(1f, androidx.compose.animation.core.tween(5_500, easing = androidx.compose.animation.core.LinearOutSlowInEasing))
+        pan.animateTo(0f, androidx.compose.animation.core.tween(16_000))
+    }
+    return Modifier.graphicsLayer {
+        val t = pan.value
+        scaleX = 1.08f - 0.06f * t
+        scaleY = scaleX
+        translationX = size.width * (0.014f - 0.02f * t)
+    }
 }

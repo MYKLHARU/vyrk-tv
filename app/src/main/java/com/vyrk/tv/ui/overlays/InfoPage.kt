@@ -113,7 +113,7 @@ private val PEEK_H = 132.dp
 private val STOP2_TOP = 54.dp
 
 /**
- * The title page: one full-width page over the title's own artwork, in two stops.
+ * Cinema uses a continuous page. Classic shows the title's artwork and tabs in two stops.
  *
  * First stop, the hero: logo (or the name in large type), year · genre · runtime, the certificate,
  * IMDb score and the picture and sound of the source VYRK would play, a synopsis of up to four
@@ -147,6 +147,7 @@ fun InfoPage(o: Overlay.Info) {
     val sourcesReq = remember { FocusRequester() }
     val tabReq = remember { FocusRequester() }
     val showSourcesTab = settings.sourcesOnInfoPage || o.showSources
+    val cinema = settings.browseTheme == com.vyrk.tv.data.BrowseTheme.CINEMA
     val directorLabel = str(R.string.director)
     val writerLabel = str(R.string.writer)
     val people = remember(full, tmdb, directorLabel) { TitlePeople.of(full, tmdb, directorLabel, writerLabel) }
@@ -179,7 +180,7 @@ fun InfoPage(o: Overlay.Info) {
         if (o.showSources) {
             delay(80)
             if (!isSeries && sources is SourcesState.Idle) loadSources()
-            focusSoon(tabReq)
+            focusSoon(if (cinema && isSeries && full == null) playReq else tabReq)
         } else playReq.tryRequestFocus()
     }
     // A film's sources load when their tab opens, if they haven't already.
@@ -206,6 +207,57 @@ fun InfoPage(o: Overlay.Info) {
         if (ok && e.type == KeyEventType.KeyUp) com.vyrk.tv.ui.preview.openInYouTube(context, x.key)
         ok || e.key == Key.DirectionUp || e.key == Key.DirectionDown || e.key == Key.DirectionLeft || e.key == Key.DirectionRight
     }) {
+        val episode = remember(cinema, full, item) {
+            if (cinema && isSeries) cinemaPlayEpisode(full?.videos.orEmpty(), item, System.currentTimeMillis()) else null
+        }
+        val actions: @Composable () -> Unit = {
+            // A title opened from a link is only an ID until its details load: the library saves its name.
+            val named = if (meta.name.isNotBlank()) meta else full?.toPreview()?.copy(id = meta.id, type = meta.type) ?: meta
+            HeroActions(named, item, isSeries, playReq, cinema = cinema, episode = episode, onPlay = {
+                val ranked = (sources as? SourcesState.Ready)?.ranked
+                Playback.start(activity, graph, session, meta, videoId = episode?.id, ranked = if (isSeries) null else ranked, origin = o.origin)
+            }, onTrailer = { closeOverlay(app, o); app.preview = meta })
+        }
+        val panel: @Composable (InfoTab) -> Unit = { section ->
+            val inside = Modifier.padding(horizontal = Dimens.screenMargin)
+            when (section) {
+                InfoTab.EPISODES -> Column(inside.fillMaxSize().padding(top = if (cinema) 0.dp else 14.dp)) {
+                    SeasonGuide(full, details.loading, item, sstate.newEpisodes[meta.id].orEmpty(), settings.blurUnwatched,
+                        cinema = cinema, onPlay = { v ->
+                        Playback.start(activity, graph, session, meta, videoId = v.id, origin = o.origin)
+                    }, onMark = { videos, watched -> full?.let { session.markVideos(it, videos, watched) } })
+                }
+                InfoTab.SOURCES -> Column(inside.widthIn(max = 760.dp).fillMaxHeight().padding(top = 14.dp)) {
+                    SourcesPane(sources, sourcesReq, onRefresh = { loadSources() }, onPick = { r ->
+                        Playback.start(activity, graph, session, meta, picked = r, ranked = (sources as? SourcesState.Ready)?.ranked, origin = o.origin)
+                    })
+                }
+                InfoTab.DETAILS -> Box(inside) { DetailsPanel(meta, full, tmdb, facts, synopsis.takeIf { synopsisCut && it.isNotBlank() }, loading = details.loading) }
+                InfoTab.CAST -> CastPanel(people)
+                InfoTab.RELATED -> RelatedPanel(related, cinema)
+                InfoTab.EXTRAS -> ExtrasPanel(extras, playing = playingExtra != null, onPlay = { playingExtra = it })
+            }
+        }
+        if (cinema) {
+            CinemaInfo(
+                meta, full, art, name, synopsis, people, detailRows(meta, full, tmdb, facts), tabs,
+                hasCredits = tmdb != null || facts.imdb != null,
+                openReq = tabReq, onBack = { closeOverlay(app, o) },
+                onSection = { section ->
+                    lowerFocused = section != null
+                    if (section == InfoTab.SOURCES && sources is SourcesState.Idle) loadSources()
+                },
+                badges = {
+                    val badges = if (isSeries) emptyList() else (sources as? SourcesState.Ready)?.ranked?.let { com.vyrk.core.stream.QualityBadges.best(it) }.orEmpty()
+                    TitleBadges(facts.certificate ?: full?.certification?.takeIf { it.isNotBlank() }, facts.imdb, badges)
+                },
+                actions = actions,
+                resume = if (item?.isInContinueWatching == true && item.progress > 0f) ({ ResumeLine(item) }) else null,
+                onSynopsisCut = { synopsisCut = it }, panel = panel,
+            )
+            playingExtra?.let { ExtraPlayer(it, cinema = true) }
+            return@BoxWithConstraints
+        }
         val screenH = maxHeight
         val heroH = screenH - PEEK_H
         val contentH = screenH - STOP2_TOP - TABS_H
@@ -243,12 +295,7 @@ fun InfoPage(o: Overlay.Info) {
                             onTextLayout = { synopsisCut = it.hasVisualOverflow })
                         Spacer(Modifier.height(18.dp))
                     }
-                    // A title opened from a link is only an ID until its details load: the library saves its name.
-                    val named = if (meta.name.isNotBlank()) meta else full?.toPreview()?.copy(id = meta.id, type = meta.type) ?: meta
-                    HeroActions(named, item, isSeries, playReq, onPlay = {
-                        val ranked = (sources as? SourcesState.Ready)?.ranked
-                        Playback.start(activity, graph, session, meta, ranked = if (isSeries) null else ranked, origin = o.origin)
-                    }, onTrailer = { closeOverlay(app, o); app.preview = meta })
+                    actions()
                     if (item?.isInContinueWatching == true && item.progress > 0f) {
                         Spacer(Modifier.height(12.dp))
                         ResumeLine(item)
@@ -261,24 +308,7 @@ fun InfoPage(o: Overlay.Info) {
                 // Rows of cards run to the screen's edges (their own padding keeps them in the margins
                 // at rest); everything else stays inside the margins.
                 Box(Modifier.fillMaxWidth().height(contentH)) {
-                    val inside = Modifier.padding(horizontal = Dimens.screenMargin)
-                    when (shownTab) {
-                        InfoTab.EPISODES -> Column(inside.fillMaxSize().padding(top = 14.dp)) {
-                            SeasonGuide(full, details.loading, item, sstate.newEpisodes[meta.id].orEmpty(), settings.blurUnwatched,
-                                cinema = settings.browseTheme == com.vyrk.tv.data.BrowseTheme.CINEMA, onPlay = { v ->
-                                Playback.start(activity, graph, session, meta, videoId = v.id, origin = o.origin)
-                            }, onMark = { videos, watched -> full?.let { session.markVideos(it, videos, watched) } })
-                        }
-                        InfoTab.SOURCES -> Column(inside.widthIn(max = 760.dp).fillMaxHeight().padding(top = 14.dp)) {
-                            SourcesPane(sources, sourcesReq, onRefresh = { loadSources() }, onPick = { r ->
-                                Playback.start(activity, graph, session, meta, picked = r, ranked = (sources as? SourcesState.Ready)?.ranked, origin = o.origin)
-                            })
-                        }
-                        InfoTab.DETAILS -> Box(inside) { DetailsPanel(meta, full, tmdb, facts, synopsis.takeIf { synopsisCut && it.isNotBlank() }, loading = details.loading) }
-                        InfoTab.CAST -> CastPanel(people)
-                        InfoTab.RELATED -> RelatedPanel(related, settings.browseTheme == com.vyrk.tv.data.BrowseTheme.CINEMA)
-                        InfoTab.EXTRAS -> ExtrasPanel(extras, playing = playingExtra != null, onPlay = { playingExtra = it })
-                    }
+                    panel(shownTab)
                 }
             }
         }
@@ -307,21 +337,23 @@ private fun heroTitleStyle(name: String) = if (name.length > 24) Vyrk.type.displ
  * title's details arrive; the next candidate is tried if one fails.
  */
 @Composable
-private fun TitleBackdrop(urls: List<String>, dim: () -> Float) {
+internal fun TitleBackdrop(urls: List<String>, cinema: Boolean = false, dim: () -> Float) {
     val c = Vyrk.colors
     val stage = c.stage
     var failed by remember { mutableStateOf(emptySet<String>()) }
     var shown by remember { mutableStateOf<String?>(null) }
     val url = shown?.takeIf { it !in failed } ?: urls.firstOrNull { it !in failed }
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val artW = maxWidth * 0.78f
+        val artW = if (cinema) maxWidth else maxWidth * 0.78f
         Box(Modifier.align(Alignment.TopEnd).width(artW).fillMaxHeight()) {
             Crossfade(url, animationSpec = com.vyrk.tv.ui.theme.motionSpec(com.vyrk.tv.ui.theme.Motion.SLOW), label = "info-backdrop") { u ->
                 if (u != null) AsyncImage(u, null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize(),
                     onSuccess = { if (shown == null) shown = u }, onError = { failed = failed + u })
             }
             // The artwork's left edge melts into the stage.
-            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to stage, 0.3f to stage.copy(alpha = 0.7f), 0.6f to Color.Transparent)))
+            val fade = if (cinema) Brush.horizontalGradient(0f to stage, 0.28f to stage.copy(alpha = 0.90f), 0.57f to Color.Transparent)
+                else Brush.horizontalGradient(0f to stage, 0.3f to stage.copy(alpha = 0.7f), 0.6f to Color.Transparent)
+            Box(Modifier.fillMaxSize().background(fade))
         }
         val context = androidx.compose.ui.platform.LocalContext.current
         LaunchedEffect(shown) { shown?.let { com.vyrk.tv.ui.components.AmbientTint.follow(context, it) } }
@@ -375,14 +407,18 @@ private fun TitleBadges(certificate: String?, imdb: Double?, badges: List<com.vy
 
 /** Play (or Resume, naming the episode), Trailer, Library and Watched. Up from the tabs comes back to the last one focused. */
 @Composable
-private fun HeroActions(meta: MetaPreview, item: LibraryItem?, isSeries: Boolean, playReq: FocusRequester, onPlay: () -> Unit, onTrailer: () -> Unit) {
+private fun HeroActions(meta: MetaPreview, item: LibraryItem?, isSeries: Boolean, playReq: FocusRequester,
+                        cinema: Boolean, episode: Video?, onPlay: () -> Unit, onTrailer: () -> Unit) {
     val session = LocalSession.current ?: return
     Row(Modifier.focusRestorer(playReq), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         val inCw = item?.isInContinueWatching == true
         // The flagship action, as on Home: a glowing pill; a series names the episode it resumes.
         val resumeEp = if (inCw && isSeries) LibraryRules.episodeLabel(item.id, item.state.videoId) else null
-        VyrkButton(str(if (inCw) R.string.resume else R.string.play) + (resumeEp?.let { "  ·  $it" } ?: ""), icon = R.drawable.ic_play, style = ButtonStyle.PRIMARY,
-            height = ACTION_H + 2.dp, horizontalPadding = 26.dp, glow = true, shape = Dimens.pillShape,
+        val label = if (episode?.season != null && episode.episode != null) " S${episode.season} E${episode.episode}"
+            else resumeEp?.let { "  ·  $it" }.orEmpty()
+        VyrkButton(str(if (inCw) R.string.resume else R.string.play) + label, icon = R.drawable.ic_play,
+            style = if (cinema) ButtonStyle.SECONDARY else ButtonStyle.PRIMARY,
+            height = ACTION_H + 2.dp, horizontalPadding = 26.dp, glow = !cinema, shape = Dimens.pillShape,
             modifier = Modifier.focusRequester(playReq).traceFocus("info:play"), onClick = onPlay)
         VyrkButton(str(R.string.trailer), icon = R.drawable.ic_trailer, height = ACTION_H, horizontalPadding = 20.dp, style = ButtonStyle.OUTLINE, shape = Dimens.pillShape,
             modifier = Modifier.traceFocus("info:trailer"), onClick = onTrailer)
@@ -518,6 +554,8 @@ private fun SeasonGuide(meta: MetaItem?, loading: Boolean, item: LibraryItem?, n
     val seasonRow = androidx.compose.foundation.lazy.rememberLazyListState()
     LaunchedEffect(meta.id) { seasons.indexOf(season).takeIf { it > 0 }?.let { seasonRow.scrollToItem(it) } }
     Row(verticalAlignment = Alignment.CenterVertically) {
+        if (cinema) Text(str(R.string.episodes), style = Vyrk.type.headlineL, color = c.text,
+            modifier = Modifier.padding(end = 20.dp))
         LazyRow(
             Modifier.weight(1f).focusProperties { onEnter = { seasonReq.tryRequestFocus() } }.focusGroup(),
             state = seasonRow, horizontalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(vertical = 4.dp, horizontal = 2.dp),
@@ -537,7 +575,15 @@ private fun SeasonGuide(meta: MetaItem?, loading: Boolean, item: LibraryItem?, n
         current?.takeIf { it.aired > 0 }?.let { str(R.string.season_watched, it.watched, it.aired) },
         current?.takeIf { it.toCome > 0 }?.let { str(R.string.episodes_to_come, it.toCome) },
     )
-    if (facts.isNotEmpty()) Text(facts.joinToString("  ·  "), style = Vyrk.type.bodyS, color = c.stageTextSecondary, maxLines = 1, modifier = Modifier.padding(start = 16.dp, top = 4.dp))
+    if (facts.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(facts.joinToString("  ·  "), style = Vyrk.type.bodyS, color = c.stageTextSecondary, maxLines = 1,
+            modifier = Modifier.padding(start = if (cinema) 4.dp else 16.dp, top = 4.dp))
+        if (cinema && current != null && current.aired > 0) {
+            Box(Modifier.padding(start = 16.dp, top = 4.dp).weight(1f).height(4.dp).background(c.text.copy(alpha = 0.2f), Dimens.pillShape)) {
+                Box(Modifier.fillMaxHeight().fillMaxWidth(current.watched.toFloat() / current.aired).background(c.accent, Dimens.pillShape))
+            }
+        }
+    }
     Spacer(Modifier.height(8.dp))
     val episode: @Composable (Video, Modifier) -> Unit = { v, cell ->
         val watched = wb?.getVideo(v.id) == true

@@ -240,6 +240,7 @@
     <string name="more_info">Mais informações</string>
     <string name="move_down">Mover para baixo</string>
     <string name="move_up">Mover para cima</string>
+    <string name="movie_details">Detalhes do filme</string>
     <string name="nav_sounds">Sons de navegação</string>
     <string name="nav_sounds_desc">Cliques suaves ao navegar e selecionar com o controle</string>
     <string name="needs_streaming_server">Precisa do servidor de streaming local do Stremio, que o VYRK não inclui. Ele é ignorado.</string>
@@ -349,6 +350,7 @@
     <string name="season_watched">%1$d de %2$d assistidos</string>
     <string name="seasons_count">%1$d temporadas</string>
     <string name="see_all">Ver tudo</string>
+    <string name="series_details">Detalhes da série</string>
     <string name="session_expired">Sua sessão do Stremio expirou. Seus dados foram mantidos. Reconecte para sincronizar.</string>
     <string name="setting_chapter_markers">Marcadores de capítulo</string>
     <string name="setting_skip_intro">Pular abertura</string>

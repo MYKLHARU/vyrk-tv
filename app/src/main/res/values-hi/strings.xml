@@ -240,6 +240,7 @@
     <string name="more_info">और जानकारी</string>
     <string name="move_down">नीचे ले जाएँ</string>
     <string name="move_up">ऊपर ले जाएँ</string>
+    <string name="movie_details">फ़िल्म की जानकारी</string>
     <string name="nav_sounds">नेविगेशन ध्वनियाँ</string>
     <string name="nav_sounds_desc">रिमोट से चलने और चुनने पर हल्की क्लिक</string>
     <string name="needs_streaming_server">इसके लिए Stremio का लोकल स्ट्रीमिंग सर्वर चाहिए, जो VYRK में नहीं है। इसे छोड़ दिया गया है।</string>
@@ -349,6 +350,7 @@
     <string name="season_watched">%2$d में से %1$d देखे</string>
     <string name="seasons_count">%1$d सीज़न</string>
     <string name="see_all">सभी देखें</string>
+    <string name="series_details">सीरीज़ की जानकारी</string>
     <string name="session_expired">आपका Stremio सत्र समाप्त हो गया। आपका डेटा सुरक्षित है। सिंक के लिए फिर से जोड़ें।</string>
     <string name="setting_chapter_markers">अध्याय चिह्न</string>
     <string name="setting_skip_intro">इंट्रो छोड़ें</string>

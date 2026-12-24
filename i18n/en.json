@@ -299,6 +299,8 @@
     "sources":  "Sources",
     "episodes":  "Episodes",
     "details":  "Details",
+    "series_details":  "Series details",
+    "movie_details":  "Movie details",
     "sources_addons_failed":  "Your add-ons didn't answer. Try Refresh.",
     "sources_available":  "%1$d sources available",
     "sources_on_info":  "Show sources on the info page",

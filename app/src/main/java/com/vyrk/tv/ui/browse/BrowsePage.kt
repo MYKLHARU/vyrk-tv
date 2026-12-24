@@ -432,7 +432,7 @@ fun BrowsePage(
             val bounds = if (framed) Modifier.fillMaxWidth().height(heroH).padding(horizontal = Dimens.screenMargin)
                 else Modifier.offset(y = -Dimens.navHeight).fillMaxWidth()
                     .wrapContentHeight(Alignment.Top, unbounded = true).height(screenH)
-            Wallpaper(wallKey ?: "pending", wallUrls, bounds, framed = framed, playback = playback)
+            Wallpaper(wallKey ?: "pending", wallUrls, bounds, framed = framed, playback = playback, animateFeature = visibleFeature)
         }
         val headerBottomPx = with(density) { headerH.toPx() }
         // The carved rune pillar down the left edge, over the artwork and under everything else.

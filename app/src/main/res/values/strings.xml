@@ -240,6 +240,7 @@
     <string name="more_info">More info</string>
     <string name="move_down">Move down</string>
     <string name="move_up">Move up</string>
+    <string name="movie_details">Movie details</string>
     <string name="nav_sounds">Navigation sounds</string>
     <string name="nav_sounds_desc">Soft clicks when you move and select with the remote</string>
     <string name="needs_streaming_server">Needs Stremio\'s local streaming server, which VYRK doesn\'t include. It is skipped.</string>
@@ -349,6 +350,7 @@
     <string name="season_watched">%1$d of %2$d watched</string>
     <string name="seasons_count">%1$d seasons</string>
     <string name="see_all">See all</string>
+    <string name="series_details">Series details</string>
     <string name="session_expired">Your Stremio session expired. Your data is kept. Reconnect to sync again.</string>
     <string name="setting_chapter_markers">Chapter markers</string>
     <string name="setting_skip_intro">Skip intro</string>

@@ -216,7 +216,7 @@ private fun FactTable(rows: List<Pair<String, String>>, modifier: Modifier) {
 }
 
 @Composable
-private fun detailRows(meta: MetaPreview, full: MetaItem?, tmdb: TmdbDetails?, facts: CardFacts): List<Pair<String, String>> {
+internal fun detailRows(meta: MetaPreview, full: MetaItem?, tmdb: TmdbDetails?, facts: CardFacts): List<Pair<String, String>> {
     val series = meta.type == "series"
     val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
     val crew = tmdb?.credits?.crew.orEmpty()

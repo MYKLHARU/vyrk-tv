@@ -299,6 +299,8 @@
     "sources":  "Fuentes",
     "episodes":  "Episodios",
     "details":  "Detalles",
+    "series_details":  "Detalles de la serie",
+    "movie_details":  "Detalles de la película",
     "sources_addons_failed":  "Tus complementos no respondieron. Prueba Actualizar.",
     "sources_available":  "%1$d fuentes disponibles",
     "sources_on_info":  "Mostrar fuentes en la página de información",
