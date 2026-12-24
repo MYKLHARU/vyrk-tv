@@ -84,6 +84,7 @@ fun PhoneOverlays() {
                 is Overlay.ItemMenu -> PhoneItemMenu(o, close)
                 is Overlay.InstallConfirm -> PhoneInstallConfirm(o, close)
                 is Overlay.AddonQr -> PhoneAddonConfigure(o, close)
+                is Overlay.HomeRows -> Unit // TV only: nothing on a phone opens it
                 is Overlay.Message -> PhoneSheet(true, close, o.title) {
                     Text(o.body, style = Vyrk.type.bodyM, color = Vyrk.colors.textSecondary)
                     Spacer(Modifier.height(16.dp))
