@@ -319,6 +319,10 @@ fun BrowseRow(
     onRestored: () -> Unit,
     listState: LazyListState = rememberLazyListState(),
     expandCards: Boolean = false,
+    cinemaHeight: Dp? = null,
+    details: com.vyrk.core.addon.MetaItem? = null,
+    autoPreview: Boolean = false,
+    sound: Boolean = false,
 ) {
     val c = Vyrk.colors
     val scope = rememberCoroutineScope()
@@ -326,6 +330,23 @@ fun BrowseRow(
     val restoreReq = remember { FocusRequester() }
     var hasFocus by remember { mutableStateOf(false) }
     LaunchedEffect(row.key) { onEnsureLoaded() }
+
+    val hasAction = row.kind == RowKind.CATALOG && row.ref != null && (row.items.size >= 10 ||
+        row.animeOnly && row.ref.catalog.supportsExtra("skip"))
+    if (cinemaHeight != null && row.items.isNotEmpty()) {
+        val more = row.animeOnly && row.hasMore
+        Column(Modifier.fillMaxWidth()) {
+            Text(row.title, style = Vyrk.type.headlineS, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = Dimens.screenMargin).height(30.dp))
+            CinemaRow(row.items, "poster:${row.key}", cinemaHeight, callbacks, library, newEpisodes,
+                row = row, restoreIndex = restoreIndex, onRestored = onRestored, onLoadMore = onLoadMore,
+                action = if (hasAction) str(if (more) R.string.anime_load_more else R.string.see_all) else null,
+                actionTrace = "row:${row.key}:${if (more) "more" else "see_all"}",
+                onAction = if (more) onLoadMore else onSeeAll,
+                details = details, autoPreview = autoPreview, sound = sound)
+        }
+        return
+    }
 
     LaunchedEffect(restoreIndex, row.items.size) {
         val idx = restoreIndex ?: return@LaunchedEffect
@@ -349,7 +370,7 @@ fun BrowseRow(
         val landscape = row.kind == RowKind.CONTINUE
         com.vyrk.tv.ui.components.SectionHeading(row.title, active = hasFocus, chevron = landscape, rule = true, modifier = Modifier.padding(start = Dimens.screenMargin, end = Dimens.screenMargin, bottom = 10.dp))
         // Continue Watching is landscape (16:9 backdrops); other rows are posters.
-        val height = if (landscape) Dimens.landscapeCardHeight else posterWidth * 1.5f
+        val height = cinemaHeight ?: if (landscape) Dimens.landscapeCardHeight else posterWidth * 1.5f
         when {
             row.items.isEmpty() && row.error != null -> Row(Modifier.padding(start = Dimens.screenMargin).height(height), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(str(R.string.row_error), style = Vyrk.type.bodyM, color = c.textMuted)
@@ -362,7 +383,7 @@ fun BrowseRow(
                     modifier = Modifier.traceFocus("row:${row.key}:more"))
             }
             row.items.isEmpty() -> Row(Modifier.padding(start = Dimens.screenMargin), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                repeat(7) { Box(Modifier.size(posterWidth, height).clip(Dimens.posterShape).shimmer()) }
+                repeat(7) { Box(Modifier.size(if (cinemaHeight == null) posterWidth else height * (2f / 3f), height).clip(Dimens.posterShape).shimmer()) }
             }
             else -> CompositionLocalProvider(LocalBringIntoViewSpec provides ComfortZoneSpec) {
                 LazyRow(
@@ -430,8 +451,7 @@ fun BrowseRow(
                         }
                     }
                     // See all needs a catalogue to page through ("Because you watched" rows have none).
-                    if (row.kind == RowKind.CATALOG && row.ref != null && (row.items.size >= 10 ||
-                        row.animeOnly && row.ref.catalog.supportsExtra("skip"))) item(key = "catalog-action") {
+                    if (hasAction) item(key = "catalog-action") {
                         Box(Modifier.size(posterWidth, height), contentAlignment = Alignment.Center) {
                             val more = row.animeOnly && row.hasMore
                             VyrkButton(str(if (more) R.string.anime_load_more else R.string.see_all),

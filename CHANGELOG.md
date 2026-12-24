@@ -2,6 +2,11 @@
 
 All user-visible changes. Versions follow `vX.Y.Z` tags.
 
+## Unreleased
+
+- In **Cinema** on Android TV, use Left and Right to slide posters past a fixed white frame. The selected title expands into a wide card with its details and synopsis below. Up and Down switch rows. Each row remembers its selection while you browse.
+- This applies to browsing, Continue Watching, Top 10, Upcoming Episodes, Search results and Related titles. Poster size and Reduce motion still work. Classic keeps its own Expanding cards setting.
+
 ## v0.1.77
 
 - **Cinema theme for Android TV.** Choose Cinema in Settings → Profile & appearance → Theme. Each profile starts with Classic and remembers its own choice.

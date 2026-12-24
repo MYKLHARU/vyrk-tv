@@ -276,7 +276,7 @@ fun InfoPage(o: Overlay.Info) {
                         }
                         InfoTab.DETAILS -> Box(inside) { DetailsPanel(meta, full, tmdb, facts, synopsis.takeIf { synopsisCut && it.isNotBlank() }, loading = details.loading) }
                         InfoTab.CAST -> CastPanel(people)
-                        InfoTab.RELATED -> RelatedPanel(related)
+                        InfoTab.RELATED -> RelatedPanel(related, settings.browseTheme == com.vyrk.tv.data.BrowseTheme.CINEMA)
                         InfoTab.EXTRAS -> ExtrasPanel(extras, playing = playingExtra != null, onPlay = { playingExtra = it })
                     }
                 }

@@ -379,7 +379,11 @@ fun BrowsePage(
         val headerH = screenH * 0.56f - Dimens.navHeight
         val density = LocalDensity.current
         val rowTitleH = 30.dp
-        flags.posterTarget.set(with(density) { (headerH + rowTitleH).toPx() })
+        // At Medium the 16:9 selection takes up about half the TV. Allow for the
+        // navigation, heading, caption and a glimpse of the next row at any UI scale.
+        val cinemaHeight = if (cinema) minOf(screenH * (0.49f * settings.posterSize / 118f),
+            maxHeight * 0.59f, maxWidth * 0.34f) else null
+        flags.posterTarget.set(with(density) { (if (cinema) 44.dp else headerH + rowTitleH).toPx() })
 
         // Full-screen wallpaper behind everything: the hero's artwork, or the focused title's while a
         // row has focus. The title header below draws over it with no background of its own.
@@ -400,8 +404,8 @@ fun BrowsePage(
         val wallKey = introWall?.key ?: wallpaperMeta?.let { com.vyrk.core.art.Artwork.titleKey(it.type, it.id) }
         val wallUrls = introWall?.let { listOf(it.backdrop) } ?: wallpaper
         val framed = cinema && !headerShown && (heroEnabled || heroPending)
-        if (active && framed) Box(Modifier.fillMaxSize().background(com.vyrk.tv.ui.theme.Vyrk.colors.background))
-        if (active && (framed || (wallUrls.isNotEmpty() && wallKey != null))) {
+        if (active && cinema) Box(Modifier.fillMaxSize().background(com.vyrk.tv.ui.theme.Vyrk.colors.background))
+        if (active && (framed || (!cinema && wallUrls.isNotEmpty() && wallKey != null))) {
             val bounds = if (framed) Modifier.fillMaxWidth().height(heroH).padding(horizontal = Dimens.screenMargin)
                 else Modifier.offset(y = -Dimens.navHeight).fillMaxWidth()
                     .wrapContentHeight(Alignment.Top, unbounded = true).height(screenH)
@@ -409,7 +413,7 @@ fun BrowsePage(
         }
         val headerBottomPx = with(density) { headerH.toPx() }
         // The carved rune pillar down the left edge, over the artwork and under everything else.
-        if (active && !framed) com.vyrk.tv.ui.components.RunePillar(Modifier.offset(x = 17.dp).padding(top = 8.dp, bottom = 20.dp))
+        if (active && !cinema) com.vyrk.tv.ui.components.RunePillar(Modifier.offset(x = 17.dp).padding(top = 8.dp, bottom = 20.dp))
 
         // The expanded card shows the focused title's artwork as the header has it.
         val focusArt = settledPoster?.let { FocusArt(it.type, it.id, headerArt) }
@@ -422,10 +426,10 @@ fun BrowsePage(
                 modifier = Modifier.fillMaxSize().clipToBounds()
                     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                     .drawWithContent {
-                        if (headerShown) clipRect(top = headerBottomPx) { this@drawWithContent.drawContent() } else drawContent()
-                        drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), startX = 24.dp.toPx(), endX = 40.dp.toPx()), blendMode = BlendMode.DstIn)
+                        if (headerShown && !cinema) clipRect(top = headerBottomPx) { this@drawWithContent.drawContent() } else drawContent()
+                        if (!cinema) drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), startX = 24.dp.toPx(), endX = 40.dp.toPx()), blendMode = BlendMode.DstIn)
                     },
-                contentPadding = PaddingValues(bottom = 200.dp),
+                contentPadding = PaddingValues(bottom = if (cinema) maxHeight * 0.53f else 200.dp),
                 verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Dimens.rowGap),
             ) {
                 if (heroPending) item(key = "hero") { if (cinema) CinemaSkeleton(heroH) else HeroSkeleton(heroH) }
@@ -502,6 +506,11 @@ fun BrowsePage(
                         row = row,
                         posterWidth = settings.posterSize.dp,
                         expandCards = settings.expandCards,
+                        cinemaHeight = cinemaHeight,
+                        details = headerFull.takeIf { cinema && focusedRowKey == row.key && settledPoster?.id == focusedPoster?.id },
+                        autoPreview = cinema && active && settings.previews == PreviewMode.AUTOMATIC &&
+                            app.overlays.isEmpty() && app.preview == null && settledPoster?.id == focusedPoster?.id,
+                        sound = settings.previewSound,
                         library = library,
                         newEpisodes = newEpisodes,
                         // One instance per row, reading live values when called, so rows can skip
@@ -551,7 +560,7 @@ fun BrowsePage(
         }
         // Title header over the wallpaper while a poster has focus.
         val fp = settledPoster
-        if (fp != null && headerShown) {
+        if (!cinema && fp != null && headerShown) {
             Box(Modifier.offset(y = -Dimens.navHeight).fillMaxWidth().height(headerH + Dimens.navHeight)) {
                 TitleHeader(fp, headerFull, headerArt, headerH, trailerPlaying = false, pageLabel = pageLabel)
                 if (settings.previews == PreviewMode.AUTOMATIC && app.overlays.isEmpty()) {
