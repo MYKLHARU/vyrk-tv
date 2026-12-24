@@ -209,8 +209,18 @@ shot phone-library
 tap id nav:settings "Settings"
 sleep 2
 shot phone-settings
+# The player can leave the phone in landscape. The account cards then fill the
+# viewport. Use the current content bounds and scroll the row clear of bottom nav.
+for _ in 1 2 3 4; do
+  centre=$(find_el id android:id/content 6)
+  read -r cx cy <<< "$centre"
+  if row=$(find_el id settings:addons 3) && (( ${row##* } < cy * 3 / 2 )); then break; fi
+  log "scroll Settings to Add-ons"
+  adbs input swipe "$cx" "$((cy * 3 / 2))" "$cx" "$((cy / 2))" 550
+  sleep 1
+done
 tap id settings:addons "Add-ons"
-sleep 2
+expect_el id addons:install_url 20 "Add-ons page opened"
 shot phone-settings-addons
 adbs input keyevent KEYCODE_BACK
 sleep 1
