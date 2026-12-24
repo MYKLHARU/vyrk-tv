@@ -9,6 +9,7 @@ import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.LayoutCoordinates
 import com.vyrk.tv.ui.theme.LocalReduceMotion
@@ -100,6 +101,14 @@ internal class CinemaScrollSpec(
                     if (view.isAttached && card.isAttached) {
                         scrollBy(cinemaScrollStep(start, distance(), progress))
                     }
+                }
+                // A disabled system animation can put the entire outgoing
+                // caption change in the final layout pass. Check the placed
+                // position once that frame has completed.
+                withFrameNanos { }
+                if (view.isAttached && card.isAttached) {
+                    val correction = distance()
+                    if (kotlin.math.abs(correction) >= 1f) scrollBy(correction)
                 }
             } finally {
                 moving = false

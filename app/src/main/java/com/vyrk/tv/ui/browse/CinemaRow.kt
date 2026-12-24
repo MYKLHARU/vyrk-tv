@@ -36,6 +36,7 @@ import com.vyrk.tv.ui.FocusTrace
 import com.vyrk.tv.ui.LocalTraceLayer
 import com.vyrk.tv.ui.components.OpenOrigin
 import com.vyrk.tv.ui.theme.Dimens
+import com.vyrk.tv.ui.theme.LocalReduceMotion
 import com.vyrk.tv.ui.theme.Vyrk
 import com.vyrk.tv.ui.theme.motionSpec
 
@@ -120,7 +121,11 @@ internal fun CinemaRow(
     val expanded = height * (16f / 9f)
     // A single transition keeps the outgoing synopsis from disappearing in one
     // layout pass and pulling the incoming row up by its entire height.
-    val expansion = animateFloatAsState(if (focused) 1f else 0f, motionSpec(ROW_CHANGE_MS), label = "cinema focus")
+    val target = if (focused) 1f else 0f
+    // With reduced motion, apply both caption sizes in the focus pass, before
+    // measuring the destination. A zero-duration animation still waits a frame.
+    val expansion = if (LocalReduceMotion.current) rememberUpdatedState(target)
+        else animateFloatAsState(target, motionSpec(ROW_CHANGE_MS), label = "cinema focus")
     val width = remember(expansion, portrait, expanded) {
         derivedStateOf { portrait + (expanded - portrait) * expansion.value }
     }
