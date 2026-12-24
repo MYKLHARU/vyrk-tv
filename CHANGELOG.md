@@ -2,6 +2,12 @@
 
 All user-visible changes. Versions follow `vX.Y.Z` tags.
 
+## v0.1.78
+
+- **New Cinema rows on Android TV.** Press Left or Right to slide posters past a fixed white frame. The selected title expands into a wide card with its details and synopsis underneath. Press Up or Down to switch rows. Each row remembers where you were.
+- The new rows work across browse tabs, Continue Watching, Top 10, Upcoming Episodes, search results and related titles. Cinema keeps its featured banner, poster sizes and Reduce motion support. Classic keeps its original layout and Expanding cards setting.
+- **Quicker startup and smoother browsing.** VYRK starts network setup in the background. Cinema loads nearby artwork at card size and skips extra work when you scroll quickly.
+
 ## v0.1.77
 
 - **Cinema theme for Android TV.** Choose Cinema in Settings → Profile & appearance → Theme. Each profile starts with Classic and remembers its own choice.

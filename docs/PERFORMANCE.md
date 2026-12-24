@@ -15,7 +15,7 @@ Movies → Home → Movies and Series → Anime → Series, three times at a 1.5
 
 - `tab <name> highlight+N ms`: key press to the frame after the tab highlight was drawn.
 - `page <name> drawn+N ms`: key press to the frame after the new page was drawn.
-- `frame …`: frame timing from `FrameMetrics` (only with `adb shell setprop log.tag.VyrkPerf DEBUG`).
+- `frame …`: frame timing from `FrameMetrics` (set `adb shell setprop log.tag.VyrkPerf DEBUG` before launching VYRK).
   Compose measures and lays out inside the draw phase, so lazy list item composition shows as `draw`.
 - `decode <resource> N ms … on <thread>`: add-on JSON decoding and the thread it ran on.
 - `stall N ms …`: any UI-thread message of 150 ms or more, what dispatched it, and where it spent

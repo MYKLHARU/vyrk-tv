@@ -1,5 +1,8 @@
 package com.vyrk.tv.ui.overlays
 
+import com.vyrk.tv.ui.browse.CinemaRow
+import com.vyrk.tv.ui.browse.PosterCallbacks
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -411,7 +414,7 @@ private fun CrewCard(p: TitlePeople.Person, trace: String, modifier: Modifier = 
  * the IMDb id and opens the title through your add-ons (or searches for it when there is none).
  */
 @Composable
-internal fun RelatedPanel(titles: List<TmdbTitle>) {
+internal fun RelatedPanel(titles: List<TmdbTitle>, cinema: Boolean) {
     val app = LocalApp.current
     val graph = LocalGraph.current
     val scope = rememberCoroutineScope()
@@ -422,17 +425,24 @@ internal fun RelatedPanel(titles: List<TmdbTitle>) {
                 background = TmdbClient.image(t.backdropPath, "w1280"), releaseInfo = t.year, description = t.overview)
         }
     }
+    fun open(m: MetaPreview, i: Int) {
+        val t = titles[i]
+        scope.launch {
+            val imdb = graph.tmdb.imdbId(t.tmdbId, t.type)
+            if (imdb != null) app.push(Overlay.Info(m.copy(id = imdb), null))
+            else { app.showToast(cantOpen); app.overlays.clear(); app.searchQuery = t.title; app.section = Section.SEARCH }
+        }
+    }
+    if (cinema) {
+        CinemaRow(metas, "info:related", 216.dp, PosterCallbacks(::open, { _, _ -> }, { _, _ -> }, { _, _ -> }),
+            emptyMap(), emptyMap(), modifier = Modifier.padding(top = 18.dp))
+        return
+    }
     val firstReq = remember { FocusRequester() }
     LazyRow(Modifier.padding(top = 18.dp).focusRestorer(firstReq), horizontalArrangement = Arrangement.spacedBy(16.dp), contentPadding = rowPadding(12.dp)) {
         itemsIndexed(metas, key = { _, m -> m.type + m.id }) { i, m ->
-            val t = titles[i]
-            Poster(m, 120.dp, posterState(null, emptySet()), modifier = if (i == 0) Modifier.focusRequester(firstReq) else Modifier, onClick = {
-                scope.launch {
-                    val imdb = graph.tmdb.imdbId(t.tmdbId, t.type)
-                    if (imdb != null) app.push(Overlay.Info(m.copy(id = imdb), null))
-                    else { app.showToast(cantOpen); app.overlays.clear(); app.searchQuery = t.title; app.section = Section.SEARCH }
-                }
-            }, onLongClick = {}, onPlayPause = {}, traceLabel = "info:related#$i")
+            Poster(m, 120.dp, posterState(null, emptySet()), modifier = if (i == 0) Modifier.focusRequester(firstReq) else Modifier,
+                onClick = { open(m, i) }, onLongClick = {}, onPlayPause = {}, traceLabel = "info:related#$i")
         }
     }
 }

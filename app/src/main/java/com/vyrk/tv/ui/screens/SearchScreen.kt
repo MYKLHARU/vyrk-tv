@@ -1,5 +1,9 @@
 package com.vyrk.tv.ui.screens
 
+import com.vyrk.tv.data.BrowseTheme
+import com.vyrk.tv.ui.browse.CinemaRow
+import com.vyrk.tv.ui.browse.PosterCallbacks
+
 import android.app.Activity
 import android.content.Intent
 import android.speech.RecognizerIntent
@@ -100,6 +104,7 @@ private val QWERTY = listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
 
 @Composable
 fun SearchScreen(session: ProfileSession) {
+    val settings by session.settings.collectAsState()
     val app = LocalApp.current
     val graph = LocalGraph.current
     val library by session.library.collectAsState()
@@ -199,7 +204,13 @@ fun SearchScreen(session: ProfileSession) {
                     Column {
                         Text(CatalogRules.typeLabel(type), style = Vyrk.type.titleL, color = c.text)
                         Spacer(Modifier.height(8.dp))
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(end = 40.dp, top = 6.dp, bottom = 6.dp)) {
+                        if (settings.browseTheme == BrowseTheme.CINEMA) {
+                            CinemaRow(list, "search:$type", 180.dp, PosterCallbacks(
+                                onClick = { m, _ -> remember(); app.push(Overlay.Info(m, null, focusResume = library[m.id]?.isInContinueWatching == true)) },
+                                onLongClick = { m, _ -> app.push(Overlay.ItemMenu(m, null)) },
+                                onPlayPause = { _, _ -> }, onFocused = { _, _ -> },
+                            ), library, sstate.newEpisodes, inset = 5.dp, searchSession = session)
+                        } else LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(end = 40.dp, top = 6.dp, bottom = 6.dp)) {
                             itemsIndexed(list, key = { _, m -> m.type + m.id }) { i, m ->
                                 Poster(m, 112.dp, posterState(library[m.id], sstate.newEpisodes[m.id].orEmpty()),
                                     onClick = { remember(); app.push(Overlay.Info(m, null, focusResume = library[m.id]?.isInContinueWatching == true)) },

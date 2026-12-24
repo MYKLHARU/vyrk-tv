@@ -16,7 +16,8 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 /** [HttpTransport] on OkHttp with coroutine cancellation and per-call timeouts. */
-class OkHttpTransport(private val client: OkHttpClient) : HttpTransport {
+class OkHttpTransport(networkClient: Lazy<OkHttpClient>) : HttpTransport {
+    private val client by networkClient
 
     override suspend fun get(url: String, headers: Map<String, String>, timeoutMs: Long): HttpResult {
         val req = Request.Builder().url(url).apply { headers.forEach { (k, v) -> header(k, v) } }.build()

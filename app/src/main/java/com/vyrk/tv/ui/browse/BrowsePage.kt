@@ -24,6 +24,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -60,6 +61,7 @@ import com.vyrk.core.catalog.BannerSource
 import com.vyrk.tv.ui.theme.Dimens
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -215,7 +217,9 @@ fun BrowsePage(
     val heroDetails = produceMeta(session, heroMeta)
     // While you step quickly along a row, the heavy parts (details, artwork, the full-screen picture,
     // a trailer) wait until you stop; a single step still shows them as before.
-    val settledPoster = rememberSettled(focusedPoster)
+    // Stay subscribed to entry/exit, without rebuilding the page for every repeated key.
+    val hasPoster by remember(model) { derivedStateOf { model.focusedPoster != null } }
+    val settledPoster = rememberSettled(model).takeIf { hasPoster }
     val headerDetails = produceMeta(session, settledPoster, debounceMs = 250)
     val heroFull by heroDetails
     val headerFull by headerDetails
@@ -245,7 +249,7 @@ fun BrowsePage(
     val atTop by remember(listState) { derivedStateOf {
         listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
     } }
-    val visibleFeature = active && heroEnabled && focusedPoster == null && atTop &&
+    val visibleFeature = active && heroEnabled && !hasPoster && atTop &&
         app.overlays.isEmpty() && app.preview == null && windowInfo.isWindowFocused &&
         lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
     val playback = if (visibleFeature && settings.autoplayBanner) {
@@ -327,7 +331,7 @@ fun BrowsePage(
         if (app.focusHeroTick > heroTickAtStart && heroEnabled && active) { listState.scrollToItem(0); watchReq.tryRequestFocus() }
     }
     // Resolve a restore to a row index, falling back to a neighbour or the hero.
-    LaunchedEffect(restoreTarget, rows.map { it.key to it.items.size }) {
+    LaunchedEffect(restoreTarget, restoreTarget?.let { rows.map { it.key to it.items.size } }) {
         val t = restoreTarget ?: return@LaunchedEffect
         val idx = rows.indexOfFirst { it.key == t.rowKey }
         val row = rows.getOrNull(idx)
@@ -356,7 +360,7 @@ fun BrowsePage(
             com.vyrk.core.art.Artwork.forLogo(m.logo)?.let { prefetchImage(context, model, it, null, null) }
         }
     }
-    LaunchedEffect(rows.take(8).map { it.key to it.items.size }, posterPx) {
+    if (!cinema) LaunchedEffect(rows.take(8).map { it.key to it.items.size }, posterPx) {
         rows.take(8).forEach { r -> r.items.take(8).forEach { m -> m.poster?.let { prefetchImage(context, model, it, posterPx, (posterPx * 1.5f).toInt()) } } }
     }
 
@@ -379,11 +383,33 @@ fun BrowsePage(
         val headerH = screenH * 0.56f - Dimens.navHeight
         val density = LocalDensity.current
         val rowTitleH = 30.dp
-        flags.posterTarget.set(with(density) { (headerH + rowTitleH).toPx() })
+        // At Medium the 16:9 selection takes up about half the TV. Allow for the
+        // navigation, heading, caption and a glimpse of the next row at any UI scale.
+        val cinemaHeight = if (cinema) minOf(screenH * (0.49f * settings.posterSize / 118f),
+            maxHeight * 0.59f, maxWidth * 0.34f) else null
+        // Visible cards already fetch their own posters. Warm just the next row, using
+        // Cinema's actual card dimensions, instead of decoding eight rows at Classic size.
+        val cardHeight = with(density) { cinemaHeight?.roundToPx() }
+        val cardWidth = with(density) { cinemaHeight?.times(16f / 9f)?.roundToPx() }
+        if (active && cinemaHeight != null && cardHeight != null) {
+            val portrait = cinemaHeight * (2f / 3f)
+            val portraitPx = with(density) { portrait.roundToPx() }
+            val count = kotlin.math.ceil((maxWidth - Dimens.screenMargin) / (portrait + 11.dp)).toInt()
+            LaunchedEffect(rows, listState, portraitPx, cardHeight, count) {
+                snapshotFlow {
+                    val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.key
+                    val i = rows.indexOfFirst { it.key == last }
+                    if (i < 0) emptyList() else rows.getOrNull(i + 1)?.items.orEmpty().take(count)
+                }.collect { items ->
+                    items.forEach { m -> m.poster?.let { prefetchImage(context, model, it, portraitPx, cardHeight) } }
+                }
+            }
+        }
+        flags.posterTarget.set(with(density) { (if (cinema) 44.dp else headerH + rowTitleH).toPx() })
 
         // Full-screen wallpaper behind everything: the hero's artwork, or the focused title's while a
         // row has focus. The title header below draws over it with no background of its own.
-        val headerShown = focusedPoster != null && !heroFocused && active
+        val headerShown = hasPoster && !heroFocused && active
         val wallpaper = when {
             headerShown -> headerArt.backdrops
             heroEnabled -> heroArt.backdrops
@@ -400,8 +426,8 @@ fun BrowsePage(
         val wallKey = introWall?.key ?: wallpaperMeta?.let { com.vyrk.core.art.Artwork.titleKey(it.type, it.id) }
         val wallUrls = introWall?.let { listOf(it.backdrop) } ?: wallpaper
         val framed = cinema && !headerShown && (heroEnabled || heroPending)
-        if (active && framed) Box(Modifier.fillMaxSize().background(com.vyrk.tv.ui.theme.Vyrk.colors.background))
-        if (active && (framed || (wallUrls.isNotEmpty() && wallKey != null))) {
+        if (active && cinema) Box(Modifier.fillMaxSize().background(com.vyrk.tv.ui.theme.Vyrk.colors.background))
+        if (active && (framed || (!cinema && wallUrls.isNotEmpty() && wallKey != null))) {
             val bounds = if (framed) Modifier.fillMaxWidth().height(heroH).padding(horizontal = Dimens.screenMargin)
                 else Modifier.offset(y = -Dimens.navHeight).fillMaxWidth()
                     .wrapContentHeight(Alignment.Top, unbounded = true).height(screenH)
@@ -409,23 +435,23 @@ fun BrowsePage(
         }
         val headerBottomPx = with(density) { headerH.toPx() }
         // The carved rune pillar down the left edge, over the artwork and under everything else.
-        if (active && !framed) com.vyrk.tv.ui.components.RunePillar(Modifier.offset(x = 17.dp).padding(top = 8.dp, bottom = 20.dp))
+        if (active && !cinema) com.vyrk.tv.ui.components.RunePillar(Modifier.offset(x = 17.dp).padding(top = 8.dp, bottom = 20.dp))
 
         // The expanded card shows the focused title's artwork as the header has it.
         val focusArt = settledPoster?.let { FocusArt(it.type, it.id, headerArt) }
         CompositionLocalProvider(LocalBringIntoViewSpec provides pageSpec, LocalFocusArt provides focusArt) {
+            // Only Classic clips below a header and blends the left edge behind the rune
+            // pillar. Avoid allocating and compositing a screen-sized texture for Cinema.
+            val mask = if (cinema) Modifier else Modifier
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    if (headerShown) clipRect(top = headerBottomPx) { this@drawWithContent.drawContent() } else drawContent()
+                    drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), startX = 24.dp.toPx(), endX = 40.dp.toPx()), blendMode = BlendMode.DstIn)
+                }
             LazyColumn(
                 state = listState,
-                // Under the title header, rows that scroll up are cut off at its bottom edge (it has
-                // no background now, so they would show through the text).
-                // Rows that scroll left fade out behind the rune pillar instead of running over it.
-                modifier = Modifier.fillMaxSize().clipToBounds()
-                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                    .drawWithContent {
-                        if (headerShown) clipRect(top = headerBottomPx) { this@drawWithContent.drawContent() } else drawContent()
-                        drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), startX = 24.dp.toPx(), endX = 40.dp.toPx()), blendMode = BlendMode.DstIn)
-                    },
-                contentPadding = PaddingValues(bottom = 200.dp),
+                modifier = Modifier.fillMaxSize().clipToBounds().then(mask),
+                contentPadding = PaddingValues(bottom = if (cinema) maxHeight * 0.53f else 200.dp),
                 verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Dimens.rowGap),
             ) {
                 if (heroPending) item(key = "hero") { if (cinema) CinemaSkeleton(heroH) else HeroSkeleton(heroH) }
@@ -498,16 +524,23 @@ fun BrowsePage(
                 }
                 items(rows, key = { it.key }) { row ->
                     val origin = { i: Int, m: MetaPreview -> Origin(tabKey, row.key, i, m.id) }
+                    val selected = cinema && focusedRowKey == row.key && settledPoster != null &&
+                        settledPoster.id == focusedPoster?.id && settledPoster.type == focusedPoster?.type
                     BrowseRow(
                         row = row,
                         posterWidth = settings.posterSize.dp,
                         expandCards = settings.expandCards,
+                        cinemaHeight = cinemaHeight,
+                        details = if (selected) headerFull else null,
+                        autoPreview = selected && active && settings.previews == PreviewMode.AUTOMATIC &&
+                            app.overlays.isEmpty() && app.preview == null,
+                        sound = settings.previewSound,
                         library = library,
                         newEpisodes = newEpisodes,
                         // One instance per row, reading live values when called, so rows can skip
                         // recomposition when the page recomposes (a new instance each time forced
                         // every visible poster to recompose on every focus move).
-                        callbacks = remember(row) { PosterCallbacks(
+                        callbacks = remember(row, cardWidth, cardHeight) { PosterCallbacks(
                             onClick = { m, i ->
                                 val inCw = session.library.value[m.id]?.isInContinueWatching == true
                                 app.push(Overlay.Info(m, origin(i, m), focusResume = row.kind == RowKind.CONTINUE || inCw))
@@ -520,12 +553,16 @@ fun BrowsePage(
                                 flags.heroFocused.set(false); flags.top10CardFocused.set(false); flags.topItemFocused.set(false); flags.offerFocused.set(false)
                                 session.rememberFocus(tabKey, FocusMemory(row.key, i, m.id))
                                 if (!row.animeOnly && row.kind != RowKind.CONTINUE && i >= row.items.size - 6) model.loadMore(row)
-                                // The wallpaper for the titles either side, ahead of time, so moving along the row
-                                // finds them ready (same screen size as the wallpaper asks for).
+                                // Match the next card's URL and decode size. Only Classic
+                                // displays a full-screen wallpaper behind a selected row.
                                 val dm = context.resources.displayMetrics
-                                val size = backdropSize(dm.widthPixels)
-                                listOf(i + 1, i - 1, i + 2).forEach { j ->
-                                    row.items.getOrNull(j)?.let { n -> com.vyrk.core.art.Artwork.forBackdrop(n.background, size)?.let { prefetchImage(context, model, it, dm.widthPixels, dm.heightPixels) } }
+                                val size = if (cinema) "w1280" else backdropSize(dm.widthPixels)
+                                val ahead = if (cinema) intArrayOf(i + 1, i - 1) else intArrayOf(i + 1, i - 1, i + 2)
+                                ahead.forEach { j ->
+                                    val n = row.items.getOrNull(j) ?: return@forEach
+                                    com.vyrk.core.art.Artwork.forBackdrop(n.background, size)?.let {
+                                        prefetchImage(context, model, it, cardWidth ?: dm.widthPixels, cardHeight ?: dm.heightPixels)
+                                    }
                                 }
                             },
                         ) },
@@ -551,7 +588,7 @@ fun BrowsePage(
         }
         // Title header over the wallpaper while a poster has focus.
         val fp = settledPoster
-        if (fp != null && headerShown) {
+        if (!cinema && fp != null && headerShown) {
             Box(Modifier.offset(y = -Dimens.navHeight).fillMaxWidth().height(headerH + Dimens.navHeight)) {
                 TitleHeader(fp, headerFull, headerArt, headerH, trailerPlaying = false, pageLabel = pageLabel)
                 if (settings.previews == PreviewMode.AUTOMATIC && app.overlays.isEmpty()) {
@@ -667,22 +704,23 @@ private const val QUICK_STEP_MS = 450L
 private const val SETTLE_AFTER_QUICK_MS = 380L
 
 /**
- * [meta], once focus has come to rest on it: straight away after a lone step, but only once a quick
+ * The focused poster once focus has come to rest on it: straight away after a lone step, but only once a quick
  * run of steps stops, so held or rapid presses don't load a picture and details for every title passed.
  */
 @Composable
-private fun rememberSettled(meta: MetaPreview?): MetaPreview? {
-    val lastMove = remember { longArrayOf(0L) }
-    var settled by remember { mutableStateOf(meta) }
-    LaunchedEffect(meta) {
-        val now = android.os.SystemClock.uptimeMillis()
-        val quick = now - lastMove[0] < QUICK_STEP_MS
-        lastMove[0] = now
-        if (meta != null && quick) delay(SETTLE_AFTER_QUICK_MS)
-        settled = meta
+private fun rememberSettled(model: BrowseModel): MetaPreview? {
+    var settled by remember(model) { mutableStateOf(model.focusedPoster) }
+    LaunchedEffect(model) {
+        var lastMove = 0L
+        snapshotFlow { model.focusedPoster }.collectLatest { meta ->
+            val now = android.os.SystemClock.uptimeMillis()
+            val quick = now - lastMove < QUICK_STEP_MS
+            lastMove = now
+            if (meta != null && quick) delay(SETTLE_AFTER_QUICK_MS)
+            settled = meta
+        }
     }
-    // Leaving the rows (to the hero or the tabs) clears it at once, so nothing stale is drawn.
-    return if (meta == null) null else settled
+    return settled
 }
 
 /** Fetches an image into Coil's caches once per model; null size means the image's own size. */
