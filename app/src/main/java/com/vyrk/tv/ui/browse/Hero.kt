@@ -37,12 +37,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.vyrk.tv.ui.theme.motionSpec
 import com.vyrk.tv.ui.theme.Motion
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.clip
+import com.vyrk.tv.ui.preview.BannerPlayback
+import com.vyrk.tv.ui.preview.BannerTrailer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -79,16 +81,16 @@ data class TitleArt(val logos: List<String>, val backdrops: List<String>, val lo
 private const val WALLPAPER_FADE_MS = 700
 
 /**
- * Full-screen wallpaper behind the hero, the title header and the rows: the title's artwork from
- * the top of the screen, darkened on the left under the logo and text, with a teal haze, blending
- * into the app's own ambient background towards the bottom, where the rows sit.
+ * Cinema frames the featured artwork. Classic uses the full screen. While a row has focus,
+ * the selected poster's wallpaper fills the screen behind the title header instead.
  *
  * Each title keeps its successful image while its details arrive. A new title starts against
  * the ambient background until its own image is ready. Requests are screen-sized, like the
  * hero's prefetch, so prefetched pictures come straight from memory.
  */
 @Composable
-fun Wallpaper(titleKey: String, urls: List<String>, modifier: Modifier = Modifier) {
+fun Wallpaper(titleKey: String, urls: List<String>, modifier: Modifier = Modifier, framed: Boolean = false,
+              playback: BannerPlayback? = null) {
     val c = Vyrk.colors
     val shade = c.shade
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -110,6 +112,27 @@ fun Wallpaper(titleKey: String, urls: List<String>, modifier: Modifier = Modifie
     }
     // The page's glow takes this artwork's colour.
     androidx.compose.runtime.LaunchedEffect(shown) { shown?.let { com.vyrk.tv.ui.components.AmbientTint.follow(context, it) } }
+    // Keep the same image request and loaded state when the first row takes focus.
+    // The wide crop favours the upper third of the art, where faces usually sit.
+    if (framed) {
+        Box(modifier) { BannerGlow(shown, playback?.playing == true) }
+        Box(modifier.clip(Dimens.panelShape).background(c.raised)) {
+            Crossfade(shown, animationSpec = motionSpec(WALLPAPER_FADE_MS), label = "feature") { url ->
+                if (url != null) AsyncImage(
+                    request(url), null, contentScale = ContentScale.Crop,
+                    alignment = androidx.compose.ui.BiasAlignment(0f, -0.34f),
+                    modifier = Modifier.fillMaxSize().then(slowDrift(url)),
+                )
+            }
+            if (playback != null) BannerTrailer(playback)
+            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
+                0f to shade.copy(alpha = 0.65f), 0.30f to shade.copy(alpha = 0.36f), 0.65f to Color.Transparent,
+            )).background(Brush.verticalGradient(
+                0.18f to Color.Transparent, 0.60f to Color.Black.copy(alpha = 0.17f), 1f to Color.Black.copy(alpha = 0.88f),
+            )).border(1.dp, Color.White.copy(alpha = 0.10f), Dimens.panelShape))
+        }
+        return
+    }
     Box(modifier) {
         // The app's own background (navy, violet low on the left, teal high on the right), as on
         // Library and Settings: what the picture blends into at the bottom.

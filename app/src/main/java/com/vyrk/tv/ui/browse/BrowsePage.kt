@@ -40,7 +40,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.repeatOnLifecycle
 import com.vyrk.core.addon.MetaPreview
 import com.vyrk.core.catalog.CatalogRules
 import com.vyrk.core.library.LibraryRules
@@ -54,6 +53,10 @@ import com.vyrk.tv.ui.LocalGraph
 import com.vyrk.tv.ui.Origin
 import com.vyrk.tv.ui.Overlay
 import com.vyrk.tv.ui.preview.HeaderTrailer
+import com.vyrk.tv.data.BrowseTheme
+import com.vyrk.tv.data.autoplayBanner
+import com.vyrk.tv.ui.preview.BannerPlayback
+import com.vyrk.core.catalog.BannerSource
 import com.vyrk.tv.ui.theme.Dimens
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -102,6 +105,7 @@ fun BrowsePage(
     val watchReq = remember { FocusRequester() }
     val top10Req = remember { FocusRequester() }
     val isHome = model.tab == Tab.HOME
+    val cinema = settings.browseTheme == BrowseTheme.CINEMA
 
     LaunchedEffect(addons, settings.hiddenRows) { model.rebuild(session.effectiveAddons(), settings.hiddenRows); model.prefetch(HERO_SOURCE_ROWS) }
 
@@ -235,16 +239,28 @@ fun BrowsePage(
     val heroPending = settings.heroEnabled && model.tab != Tab.LIVE && heroItems.isEmpty() && !heroSourcesDone
     val lifecycle = LocalLifecycleOwner.current.lifecycle
 
-    // Rotation every 9 s, paused while focused, under overlays/previews, scrolled away, in the background or with Reduce motion.
-    LaunchedEffect(heroItems.size, settings.heroRotation, settings.reduceMotion, active) {
-        if (!active || heroItems.size < 2 || !settings.heroRotation || settings.reduceMotion) return@LaunchedEffect
-        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            while (true) {
-                delay(9_000)
-                val atTop = listState.firstVisibleItemIndex == 0 && focusedPoster == null
-                if (!heroFocused && app.overlays.isEmpty() && app.preview == null && atTop) model.heroIndex = (model.heroIndex + 1) % model.heroItems.size.coerceAtLeast(1)
-            }
+    // Hidden tabs stay composed, so lifetime here must follow visibility, not just composition.
+    val windowInfo = androidx.compose.ui.platform.LocalWindowInfo.current
+    val lifecycleState by lifecycle.currentStateFlow.collectAsState()
+    val atTop by remember(listState) { derivedStateOf {
+        listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
+    } }
+    val visibleFeature = active && heroEnabled && focusedPoster == null && atTop &&
+        app.overlays.isEmpty() && app.preview == null && windowInfo.isWindowFocused &&
+        lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
+    val playback = if (visibleFeature && settings.autoplayBanner) {
+        val sources = remember(heroMeta, heroFull) { BannerSource.forTitle(heroMeta, heroFull) }
+        remember(heroMeta?.type, heroMeta?.id, sources) {
+            sources.takeIf { it.isNotEmpty() }?.let { BannerPlayback(it) }
         }
+    } else null
+    // A loading trailer gets a chance to start. Let a playing one run for up to 30 seconds
+    // before rotating. Focus still pins the title, just as it does for static artwork.
+    val rotate = visibleFeature && settings.heroRotation && !settings.reduceMotion && !heroFocused && heroItems.size > 1
+    LaunchedEffect(rotate, heroIndex, heroItems.size, playback, playback?.source) {
+        if (!rotate) return@LaunchedEffect
+        delay(if (playback?.source != null) 30_000L else 9_000L)
+        model.heroIndex = (heroIndex + 1) % model.heroItems.size.coerceAtLeast(1)
     }
 
     // Initial focus once per screen: restored poster (restart) or the hero's Watch now.
@@ -275,7 +291,6 @@ fun BrowsePage(
             else -> app.focusTabsTick++
         }
     }    // Restores requested by overlays and playback.
-    val windowInfo = androidx.compose.ui.platform.LocalWindowInfo.current
     LaunchedEffect(app.restore) {
         val r = app.restore ?: return@LaunchedEffect
         if (r.tab != tabKey) return@LaunchedEffect
@@ -360,7 +375,7 @@ fun BrowsePage(
         .focusGroup()) {
         val screenH = maxHeight + Dimens.navHeight
         // The same height on every page.
-        val heroH = screenH * 0.66f - Dimens.navHeight
+        val heroH = screenH * (if (cinema) 0.67f else 0.66f) - Dimens.navHeight
         val headerH = screenH * 0.56f - Dimens.navHeight
         val density = LocalDensity.current
         val rowTitleH = 30.dp
@@ -384,14 +399,17 @@ fun BrowsePage(
         val introWall = introPicture?.takeIf { isHome && heroPending && wallpaperMeta == null }
         val wallKey = introWall?.key ?: wallpaperMeta?.let { com.vyrk.core.art.Artwork.titleKey(it.type, it.id) }
         val wallUrls = introWall?.let { listOf(it.backdrop) } ?: wallpaper
-        if (active && wallUrls.isNotEmpty() && wallKey != null) Wallpaper(
-            wallKey, wallUrls,
-            Modifier.offset(y = -Dimens.navHeight).fillMaxWidth()
-                .wrapContentHeight(androidx.compose.ui.Alignment.Top, unbounded = true).height(screenH),
-        )
+        val framed = cinema && !headerShown && (heroEnabled || heroPending)
+        if (active && framed) Box(Modifier.fillMaxSize().background(com.vyrk.tv.ui.theme.Vyrk.colors.background))
+        if (active && (framed || (wallUrls.isNotEmpty() && wallKey != null))) {
+            val bounds = if (framed) Modifier.fillMaxWidth().height(heroH).padding(horizontal = Dimens.screenMargin)
+                else Modifier.offset(y = -Dimens.navHeight).fillMaxWidth()
+                    .wrapContentHeight(Alignment.Top, unbounded = true).height(screenH)
+            Wallpaper(wallKey ?: "pending", wallUrls, bounds, framed = framed, playback = playback)
+        }
         val headerBottomPx = with(density) { headerH.toPx() }
         // The carved rune pillar down the left edge, over the artwork and under everything else.
-        if (active) com.vyrk.tv.ui.components.RunePillar(Modifier.offset(x = 17.dp).padding(top = 8.dp, bottom = 20.dp))
+        if (active && !framed) com.vyrk.tv.ui.components.RunePillar(Modifier.offset(x = 17.dp).padding(top = 8.dp, bottom = 20.dp))
 
         // The expanded card shows the focused title's artwork as the header has it.
         val focusArt = settledPoster?.let { FocusArt(it.type, it.id, headerArt) }
@@ -410,23 +428,40 @@ fun BrowsePage(
                 contentPadding = PaddingValues(bottom = 200.dp),
                 verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Dimens.rowGap),
             ) {
-                if (heroPending) item(key = "hero") { HeroSkeleton(heroH) }
+                if (heroPending) item(key = "hero") { if (cinema) CinemaSkeleton(heroH) else HeroSkeleton(heroH) }
                 if (heroEnabled) item(key = "hero") {
-                    Hero(
-                        items = heroItems, index = heroIndex.coerceAtMost(heroItems.lastIndex), full = heroFull, art = heroArt, height = heroH,
-                        hasProgress = heroMeta?.let { library[it.id]?.isInContinueWatching } == true,
-                        watchReq = watchReq, pageLabel = pageLabel,
-                        onWatch = { heroMeta?.let { onPlay(it, null) } },
-                        // Hold OK or Menu: the title menu, as on posters (remove from Continue Watching, details, library).
-                        onMenu = { heroMeta?.let { app.push(Overlay.ItemMenu(it, null)) } },
-                        onPrev = { model.heroIndex = (heroIndex - 1 + heroItems.size) % heroItems.size },
-                        onNext = { model.heroIndex = (heroIndex + 1) % heroItems.size },
-                        onFocusChanged = { f ->
-                            heroFocused = f; flags.heroFocused.set(f)
-                            if (f) { flags.top10CardFocused.set(false); flags.topItemFocused.set(false); flags.offerFocused.set(false) }
-                            if (f) { focusedPoster = null; scope.launch { listState.animateScrollToItem(0) } } else if (app.preview?.id == heroMeta?.id) Unit
-                        },
-                    )
+                    val index = heroIndex.coerceAtMost(heroItems.lastIndex)
+                    val progress = heroMeta?.let { library[it.id]?.isInContinueWatching } == true
+                    val watch: () -> Unit = { heroMeta?.let { onPlay(it, null) } }
+                    val menu: () -> Unit = { heroMeta?.let { app.push(Overlay.ItemMenu(it, null)) } }
+                    val prev: () -> Unit = { model.heroIndex = (heroIndex - 1 + heroItems.size) % heroItems.size }
+                    val next: () -> Unit = { model.heroIndex = (heroIndex + 1) % heroItems.size }
+                    val focus: (Boolean) -> Unit = { f ->
+                        heroFocused = f
+                        flags.heroFocused.set(f)
+                        if (f) {
+                            flags.top10CardFocused.set(false)
+                            flags.topItemFocused.set(false)
+                            flags.offerFocused.set(false)
+                            focusedPoster = null
+                            scope.launch { listState.animateScrollToItem(0) }
+                        }
+                    }
+                    if (cinema) {
+                        CinemaHero(
+                            heroItems, index, heroFull, heroArt, heroH, hasProgress = progress,
+                            inLibrary = heroMeta?.let { library[it.id]?.inLibrary } == true, playback = playback,
+                            watchReq = watchReq, onWatch = watch, onMenu = menu, onPrev = prev, onNext = next, onFocusChanged = focus,
+                            onInfo = { heroMeta?.let { app.push(Overlay.Info(it, null)) } },
+                            onLibrary = { heroMeta?.let { m ->
+                                if (session.library.value[m.id]?.inLibrary == true) session.removeFromLibrary(m.id)
+                                else session.addToLibrary(m)
+                            } },
+                        )
+                    } else {
+                        Hero(heroItems, index, heroFull, heroArt, heroH, progress, watchReq,
+                            onWatch = watch, onMenu = menu, onPrev = prev, onNext = next, onFocusChanged = focus, pageLabel = pageLabel)
+                    }
                 }
                 if (animeEmpty) item(key = "anime-empty") {
                     androidx.tv.material3.Text(com.vyrk.tv.ui.str(com.vyrk.tv.R.string.anime_no_catalogs),
@@ -673,6 +708,27 @@ private fun HeroSkeleton(height: androidx.compose.ui.unit.Dp) {
             Box(Modifier.bone(260.dp, 14.dp))
             Box(Modifier.bone(460.dp, 12.dp)); Box(Modifier.bone(400.dp, 12.dp))
             Box(Modifier.padding(top = 6.dp).bone(170.dp, 44.dp, 22.dp))
+        }
+    }
+}
+
+/** Keep the same insets and action row while the featured title loads. */
+@Composable
+private fun CinemaSkeleton(height: androidx.compose.ui.unit.Dp) {
+    Box(Modifier.fillMaxWidth().height(height)) {
+        androidx.compose.foundation.layout.Column(
+            Modifier.align(Alignment.BottomStart).padding(start = Dimens.screenMargin + 26.dp, bottom = 22.dp),
+            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
+        ) {
+            fun Modifier.bone(w: androidx.compose.ui.unit.Dp, h: androidx.compose.ui.unit.Dp, r: androidx.compose.ui.unit.Dp = 6.dp) =
+                this.size(w, h).clip(androidx.compose.foundation.shape.RoundedCornerShape(r)).shimmer()
+            Box(Modifier.bone(290.dp, 68.dp, 10.dp))
+            Box(Modifier.bone(215.dp, 14.dp))
+            androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.bone(92.dp, 38.dp, 19.dp))
+                Box(Modifier.bone(120.dp, 38.dp, 19.dp))
+                Box(Modifier.bone(38.dp, 38.dp, 19.dp))
+            }
         }
     }
 }

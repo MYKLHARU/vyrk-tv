@@ -52,12 +52,16 @@
     <string name="backup_player_hint">जब मुख्य प्लेयर कोई फ़ाइल नहीं चला पाता, तो mpv संभालता है। हमेशा: सब कुछ mpv में।</string>
     <string name="backup_when_needed">ज़रूरत पड़ने पर</string>
     <string name="badge_new">नया</string>
+    <string name="banner_autoplay">फ़ीचर्ड ट्रेलर अपने आप चलाएँ</string>
+    <string name="banner_autoplay_desc">उपलब्ध ट्रेलर बैनर में बिना आवाज़ के शुरू करें</string>
     <string name="because_you_watched">क्योंकि आपने %1$s देखा</string>
     <string name="bg_box">बॉक्स</string>
     <string name="bg_shadow">छाया</string>
     <string name="blur_unwatched">न देखे गए एपिसोड धुँधले करें</string>
     <string name="blur_unwatched_desc">स्पॉइलर से बचने के लिए न देखे गए एपिसोड की तस्वीरें धुँधली करें</string>
     <string name="born_on">जन्म %1$s</string>
+    <string name="browse_theme">थीम</string>
+    <string name="browse_theme_desc">Cinema में चमकदार बैनर की पूरी चौड़ाई में ट्रेलर चलते हैं</string>
     <string name="cancel">रद्द करें</string>
     <string name="cant_open_title">VYRK इस टाइटल को सीधे नहीं खोल सकता, इसलिए इसे खोजा।</string>
     <string name="cant_play_title">यह टाइटल नहीं चल सकता</string>
@@ -236,6 +240,7 @@
     <string name="more_info">और जानकारी</string>
     <string name="move_down">नीचे ले जाएँ</string>
     <string name="move_up">ऊपर ले जाएँ</string>
+    <string name="mute_trailer">ट्रेलर की आवाज़ बंद करें</string>
     <string name="nav_sounds">नेविगेशन ध्वनियाँ</string>
     <string name="nav_sounds_desc">रिमोट से चलने और चुनने पर हल्की क्लिक</string>
     <string name="needs_streaming_server">इसके लिए Stremio का लोकल स्ट्रीमिंग सर्वर चाहिए, जो VYRK में नहीं है। इसे छोड़ दिया गया है।</string>
@@ -435,6 +440,8 @@
     <string name="tag_forced">फ़ोर्स्ड</string>
     <string name="tag_in_file">फ़ाइल में</string>
     <string name="tagline">स्ट्रीमिंग के लिए गढ़ा गया</string>
+    <string name="theme_cinema">Cinema</string>
+    <string name="theme_classic">क्लासिक</string>
     <string name="third_party_notices">तृतीय-पक्ष सूचनाएँ</string>
     <string name="this_tv">यह टीवी</string>
     <string name="time_hm">%1$d घं %2$d मि</string>
@@ -472,6 +479,7 @@
     <string name="type_movie">फ़िल्म</string>
     <string name="type_series">सीरीज़</string>
     <string name="unknown">अज्ञात</string>
+    <string name="unmute_trailer">ट्रेलर की आवाज़ चालू करें</string>
     <string name="up_next">अगला</string>
     <string name="up_next_in">आगे: %1$s, %2$d सेकंड में</string>
     <string name="up_to_date">आपके पास नया संस्करण है।</string>

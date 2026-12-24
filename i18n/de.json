@@ -1,4 +1,12 @@
 {
+    "browse_theme": "Design",
+    "theme_classic": "Klassisch",
+    "theme_cinema": "Cinema",
+    "browse_theme_desc": "Cinema zeigt Trailer über die ganze Bannerbreite mit farbigem Leuchten",
+    "banner_autoplay": "Trailer im Banner automatisch abspielen",
+    "banner_autoplay_desc": "Verfügbare Trailer im Banner stumm starten",
+    "mute_trailer": "Trailer stummschalten",
+    "unmute_trailer": "Trailerton einschalten",
     "switch_anime": "Zu Anime wechseln",
     "switch_regular": "Zur normalen Ansicht",
     "anime_all_genres": "Alle Genres",

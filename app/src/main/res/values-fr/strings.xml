@@ -52,12 +52,16 @@
     <string name="backup_player_hint">mpv prend le relais quand le lecteur principal ne peut pas lire un fichier. Toujours : mpv pour tout.</string>
     <string name="backup_when_needed">Si nécessaire</string>
     <string name="badge_new">Nouveau</string>
+    <string name="banner_autoplay">Lecture automatique des bandes-annonces</string>
+    <string name="banner_autoplay_desc">Lancer les bandes-annonces disponibles sans son dans la bannière</string>
     <string name="because_you_watched">Parce que vous avez regardé %1$s</string>
     <string name="bg_box">Encadré</string>
     <string name="bg_shadow">Ombre</string>
     <string name="blur_unwatched">Flouter les épisodes non vus</string>
     <string name="blur_unwatched_desc">Floute les images des épisodes non vus pour éviter les spoilers</string>
     <string name="born_on">Né(e) le %1$s</string>
+    <string name="browse_theme">Thème</string>
+    <string name="browse_theme_desc">Cinema ajoute un halo et des bandes-annonces sur toute la bannière</string>
     <string name="cancel">Annuler</string>
     <string name="cant_open_title">VYRK ne peut pas ouvrir ce titre directement, il l\'a donc recherché.</string>
     <string name="cant_play_title">Impossible de lire ce titre</string>
@@ -236,6 +240,7 @@
     <string name="more_info">Plus d\'infos</string>
     <string name="move_down">Descendre</string>
     <string name="move_up">Monter</string>
+    <string name="mute_trailer">Couper le son de la bande-annonce</string>
     <string name="nav_sounds">Sons de navigation</string>
     <string name="nav_sounds_desc">Des clics doux quand vous naviguez et validez avec la télécommande</string>
     <string name="needs_streaming_server">Nécessite le serveur de streaming local de Stremio, que VYRK n\'inclut pas. Il est ignoré.</string>
@@ -435,6 +440,8 @@
     <string name="tag_forced">Forcés</string>
     <string name="tag_in_file">dans le fichier</string>
     <string name="tagline">Forgé pour le streaming</string>
+    <string name="theme_cinema">Cinema</string>
+    <string name="theme_classic">Classique</string>
     <string name="third_party_notices">Mentions des tiers</string>
     <string name="this_tv">Ce téléviseur</string>
     <string name="time_hm">%1$d h %2$d min</string>
@@ -472,6 +479,7 @@
     <string name="type_movie">Film</string>
     <string name="type_series">Série</string>
     <string name="unknown">Inconnu</string>
+    <string name="unmute_trailer">Activer le son de la bande-annonce</string>
     <string name="up_next">À suivre</string>
     <string name="up_next_in">À suivre : %1$s dans %2$d s</string>
     <string name="up_to_date">Vous avez la dernière version.</string>
