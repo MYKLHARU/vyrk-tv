@@ -209,7 +209,7 @@ fun SearchScreen(session: ProfileSession) {
                                 onClick = { m, _ -> remember(); app.push(Overlay.Info(m, null, focusResume = library[m.id]?.isInContinueWatching == true)) },
                                 onLongClick = { m, _ -> app.push(Overlay.ItemMenu(m, null)) },
                                 onPlayPause = { _, _ -> }, onFocused = { _, _ -> },
-                            ), library, sstate.newEpisodes, inset = 5.dp)
+                            ), library, sstate.newEpisodes, inset = 5.dp, searchSession = session)
                         } else LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(end = 40.dp, top = 6.dp, bottom = 6.dp)) {
                             itemsIndexed(list, key = { _, m -> m.type + m.id }) { i, m ->
                                 Poster(m, 112.dp, posterState(library[m.id], sstate.newEpisodes[m.id].orEmpty()),

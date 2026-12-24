@@ -28,6 +28,7 @@ import androidx.tv.material3.Surface
 import com.vyrk.core.addon.MetaPreview
 import com.vyrk.core.addon.MetaItem
 import com.vyrk.core.library.LibraryItem
+import com.vyrk.tv.data.ProfileSession
 import com.vyrk.tv.ui.FocusTrace
 import com.vyrk.tv.ui.LocalTraceLayer
 import com.vyrk.tv.ui.components.OpenOrigin
@@ -55,6 +56,7 @@ internal fun CinemaRow(
     actionTrace: String = "",
     onAction: () -> Unit = {},
     details: MetaItem? = null,
+    searchSession: ProfileSession? = null,
     autoPreview: Boolean = false,
     sound: Boolean = false,
 ) {
@@ -69,6 +71,11 @@ internal fun CinemaRow(
     // Keep the title when a live library row is reordered. If it disappears, use its neighbour.
     val index = cinemaPosition(items, restoreIndex, cursor, selectedId, last)
     val meta = items.getOrNull(index)
+    // Search providers often return a poster and year only. Fetch details just for
+    // the settled result. Browse already shares its metadata with the page.
+    val full = if (focused && searchSession != null && meta != null) {
+        produceMeta(searchSession, meta, debounceMs = 250).value
+    } else meta?.let { com.vyrk.core.art.Artwork.matchingMeta(it, details) }
     fun select(i: Int) {
         cursor = i.coerceIn(0, last)
         selectedId = items.getOrNull(cursor)?.id
@@ -185,14 +192,14 @@ internal fun CinemaRow(
                     CinemaCard(card, if (focused) expanded else portrait, height, wide = focused)
                 }
                 if (autoPreview && focused && meta != null) {
-                    com.vyrk.tv.ui.preview.HeaderTrailer(meta, details, sound, Modifier.fillMaxSize())
+                    com.vyrk.tv.ui.preview.HeaderTrailer(meta, full, sound, Modifier.fillMaxSize())
                 }
             }
         }
         if (focused) {
             Crossfade(meta, animationSpec = motionSpec(200), label = "cinema description",
                 modifier = Modifier.padding(start = inset, end = inset).fillMaxWidth().height(82.dp)) { title ->
-                if (title != null) CinemaCaption(title, if (title == meta) details else null)
+                if (title != null) CinemaCaption(title, if (title == meta) full else null)
             }
         }
     }
