@@ -1,4 +1,12 @@
 {
+    "browse_theme": "Thème",
+    "theme_classic": "Classique",
+    "theme_cinema": "Cinema",
+    "browse_theme_desc": "Cinema ajoute un halo et des bandes-annonces sur toute la bannière",
+    "banner_autoplay": "Lecture automatique des bandes-annonces",
+    "banner_autoplay_desc": "Lancer les bandes-annonces disponibles sans son dans la bannière",
+    "mute_trailer": "Couper le son de la bande-annonce",
+    "unmute_trailer": "Activer le son de la bande-annonce",
     "switch_anime": "Passer aux animés",
     "switch_regular": "Revenir au mode normal",
     "anime_all_genres": "Tous les genres",

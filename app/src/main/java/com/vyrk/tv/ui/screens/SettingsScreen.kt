@@ -71,6 +71,7 @@ import com.vyrk.tv.data.PreviewMode
 import com.vyrk.tv.data.ProfileSession
 import com.vyrk.tv.data.Tab
 import com.vyrk.tv.data.Updater
+import com.vyrk.tv.data.BrowseTheme
 import com.vyrk.tv.ui.LocalActivity
 import com.vyrk.tv.ui.LocalApp
 import com.vyrk.tv.ui.LocalGraph
@@ -421,6 +422,12 @@ private fun GroupContent(session: ProfileSession, group: Group) {
             Group.PROFILE -> {
                 val defaultTabs = listOf(Tab.HOME, Tab.MOVIES, Tab.SERIES, Tab.DISCOVER, Tab.ANIME, Tab.LIBRARY)
                 Choice(str(R.string.default_tab), defaultTabs.map { it.key to tabLabel(it) }, s.defaultTab, "set:default_tab", str(R.string.default_tab_desc), R.drawable.ic_home, defaultTabs.map { tabIcon(it) }) { v -> upd { it.copy(defaultTab = v) } }
+                Choice(
+                    str(R.string.browse_theme),
+                    listOf(BrowseTheme.CLASSIC to str(R.string.theme_classic), BrowseTheme.CINEMA to str(R.string.theme_cinema)),
+                    s.browseTheme, "set:theme", str(R.string.browse_theme_desc), R.drawable.ic_image,
+                    listOf(R.drawable.ic_image, R.drawable.ic_trailer),
+                ) { value -> upd { it.copy(browseTheme = value) } }
                 SettingRow(str(R.string.hidden_tabs), str(R.string.hidden_tabs_desc), Modifier.settingTile().leftToSidebar(), icon = R.drawable.ic_eye_off) {
                     listOf(Tab.MOVIES, Tab.SERIES, Tab.DISCOVER, Tab.ANIME, Tab.LIBRARY).forEach { t ->
                         CheckChip(tabLabel(t), t.key in s.hiddenTabs, { upd { it.copy(hiddenTabs = if (t.key in it.hiddenTabs) it.hiddenTabs - t.key else it.hiddenTabs + t.key) } }, "set:hide_tab:${t.key}")
@@ -530,6 +537,7 @@ private fun GroupContent(session: ProfileSession, group: Group) {
                 Choice(str(R.string.subtitle_background), listOf("SHADOW" to str(R.string.bg_shadow), "BOX" to str(R.string.bg_box), "NONE" to str(R.string.none)), s.subtitleBackground, "set:sub_bg") { v -> upd { it.copy(subtitleBackground = v) } }
             }
             Group.PREVIEWS -> {
+                if (s.browseTheme == BrowseTheme.CINEMA) Toggle(str(R.string.banner_autoplay), s.heroTrailers, "set:hero_trailers", str(R.string.banner_autoplay_desc), R.drawable.ic_trailer) { v -> upd { it.copy(heroTrailers = v) } }
                 Choice(str(R.string.previews), listOf(PreviewMode.OFF to str(R.string.off), PreviewMode.MANUAL to str(R.string.preview_manual), PreviewMode.AUTOMATIC to str(R.string.preview_automatic)), s.previews, "set:previews") { v -> upd { it.copy(previews = v) } }
                 Toggle(str(R.string.preview_sound), s.previewSound, "set:preview_sound") { v -> upd { it.copy(previewSound = v) } }
             }

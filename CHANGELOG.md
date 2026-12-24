@@ -2,6 +2,12 @@
 
 All user-visible changes. Versions follow `vX.Y.Z` tags.
 
+## Unreleased
+
+- **Cinema theme for Android TV.** Choose Cinema in Settings → Profile & appearance → Theme. Each profile starts with Classic and remembers its own choice.
+- Cinema puts Play or Resume, More info and a Library button over a rounded banner. A soft glow follows the artwork and the trailer. Use the two arrow buttons to browse titles.
+- When a trailer is available it starts muted across the banner. From the right arrow, press Up or Right to reach the speaker, then OK to toggle sound. Turn off **Autoplay featured trailers** in Settings → Previews to keep the artwork. Reduce motion and Previews Off also stop autoplay.
+
 ## v0.1.76
 
 - **Upcoming Episodes on Home.** A new row under Continue Watching shows the next episode of each series in your library or Continue Watching, soonest first. Each card says when it airs (Today, Tomorrow, the weekday, or the date) and which episode it is. It looks up to 90 days ahead, and an episode leaves the row once it has aired.

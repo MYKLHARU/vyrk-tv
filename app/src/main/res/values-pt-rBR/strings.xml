@@ -52,12 +52,16 @@
     <string name="backup_player_hint">O mpv assume quando o player principal não consegue tocar um arquivo. Sempre: mpv para tudo.</string>
     <string name="backup_when_needed">Quando precisar</string>
     <string name="badge_new">Novo</string>
+    <string name="banner_autoplay">Reproduzir trailers em destaque</string>
+    <string name="banner_autoplay_desc">Iniciar os trailers disponíveis sem som no banner</string>
     <string name="because_you_watched">Porque você assistiu a %1$s</string>
     <string name="bg_box">Caixa</string>
     <string name="bg_shadow">Sombra</string>
     <string name="blur_unwatched">Desfocar episódios não assistidos</string>
     <string name="blur_unwatched_desc">Desfoca imagens de episódios não assistidos para evitar spoilers</string>
     <string name="born_on">Nasceu em %1$s</string>
+    <string name="browse_theme">Tema</string>
+    <string name="browse_theme_desc">Cinema exibe um destaque iluminado com trailers em toda a largura</string>
     <string name="cancel">Cancelar</string>
     <string name="cant_open_title">O VYRK não consegue abrir este título diretamente, então pesquisou por ele.</string>
     <string name="cant_play_title">Não foi possível reproduzir este título</string>
@@ -236,6 +240,7 @@
     <string name="more_info">Mais informações</string>
     <string name="move_down">Mover para baixo</string>
     <string name="move_up">Mover para cima</string>
+    <string name="mute_trailer">Silenciar trailer</string>
     <string name="nav_sounds">Sons de navegação</string>
     <string name="nav_sounds_desc">Cliques suaves ao navegar e selecionar com o controle</string>
     <string name="needs_streaming_server">Precisa do servidor de streaming local do Stremio, que o VYRK não inclui. Ele é ignorado.</string>
@@ -435,6 +440,8 @@
     <string name="tag_forced">Forçada</string>
     <string name="tag_in_file">no arquivo</string>
     <string name="tagline">Forjado para o streaming</string>
+    <string name="theme_cinema">Cinema</string>
+    <string name="theme_classic">Clássico</string>
     <string name="third_party_notices">Avisos de terceiros</string>
     <string name="this_tv">Esta TV</string>
     <string name="time_hm">%1$d h %2$d min</string>
@@ -472,6 +479,7 @@
     <string name="type_movie">Filme</string>
     <string name="type_series">Série</string>
     <string name="unknown">Desconhecido</string>
+    <string name="unmute_trailer">Ativar som do trailer</string>
     <string name="up_next">A seguir</string>
     <string name="up_next_in">A seguir: %1$s em %2$d s</string>
     <string name="up_to_date">Você tem a versão mais recente.</string>

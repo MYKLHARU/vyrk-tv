@@ -41,29 +41,38 @@ enum class TrailerState { LOADING, PLAYING, REFUSED, NONE }
  * offer "Open in YouTube".
  */
 @Composable
-fun YouTubeTrailer(videoId: String, muted: Boolean, modifier: Modifier = Modifier, onState: (TrailerState) -> Unit) {
+fun YouTubeTrailer(videoId: String, muted: Boolean, modifier: Modifier = Modifier,
+                   onEnd: () -> Unit = {}, onState: (TrailerState) -> Unit) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var player by remember { mutableStateOf<YouTubePlayer?>(null) }
+    val quiet by androidx.compose.runtime.rememberUpdatedState(muted)
+    val report by androidx.compose.runtime.rememberUpdatedState(onState)
+    val finished by androidx.compose.runtime.rememberUpdatedState(onEnd)
+    val alive = remember { java.util.concurrent.atomic.AtomicBoolean(true) }
     AndroidView(
         modifier = modifier,
         factory = { ctx ->
             trailerView(ctx, lifecycle, object : AbstractYouTubePlayerListener() {
                 override fun onReady(youTubePlayer: YouTubePlayer) {
+                    if (!alive.get()) return
                     player = youTubePlayer
-                    if (muted) youTubePlayer.mute() else youTubePlayer.unMute()
+                    if (quiet) youTubePlayer.mute() else youTubePlayer.unMute()
                     youTubePlayer.loadVideo(videoId, 0f)
                 }
                 override fun onStateChange(youTubePlayer: YouTubePlayer, state: PlayerConstants.PlayerState) {
-                    if (state == PlayerConstants.PlayerState.PLAYING) onState(TrailerState.PLAYING)
+                    if (!alive.get()) return
+                    if (state == PlayerConstants.PlayerState.PLAYING) report(TrailerState.PLAYING)
+                    if (state == PlayerConstants.PlayerState.ENDED) finished()
                 }
                 override fun onError(youTubePlayer: YouTubePlayer, error: PlayerConstants.PlayerError) {
-                    onState(TrailerState.REFUSED)
+                    if (alive.get()) report(TrailerState.REFUSED)
                 }
             })
         },
         onRelease = { releaseTrailerView(it, lifecycle) },
     )
-    DisposableEffect(videoId) { onDispose { player?.pause() } }
+    LaunchedEffect(player, muted) { player?.let { if (muted) it.mute() else it.unMute() } }
+    DisposableEffect(Unit) { onDispose { alive.set(false); player?.mute(); player?.pause() } }
 }
 
 /**

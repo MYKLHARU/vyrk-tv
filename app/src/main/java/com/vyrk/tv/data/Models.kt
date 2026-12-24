@@ -18,6 +18,7 @@ val AppJson = Json {
 enum class Tab(val key: String) { HOME("home"), MOVIES("movies"), SERIES("series"), DISCOVER("discover"), ANIME("anime"), LIVE("live"), LIBRARY("library") }
 fun visibleTab(current: Tab, visible: List<Tab>): Tab = current.takeIf { it in visible } ?: Tab.HOME
 
+enum class BrowseTheme { CLASSIC, CINEMA }
 enum class PreviewMode { OFF, MANUAL, AUTOMATIC }
 enum class SkipIntroMode { OFF, BUTTON, AUTOMATIC }
 
@@ -43,6 +44,8 @@ data class ProfileSettings(
     val hiddenTabs: Set<String> = emptySet(),
     val heroEnabled: Boolean = true,
     val heroRotation: Boolean = true,
+    val browseTheme: BrowseTheme = BrowseTheme.CLASSIC,
+    val heroTrailers: Boolean = true,
     val posterSize: Int = 118,
     // Stored under a new key so everyone moved to the gold default once (the old key held FROST).
     @kotlinx.serialization.SerialName("accentColour") val accent: String = "GOLD",
@@ -81,6 +84,10 @@ data class ProfileSettings(
     /** Which of [ProfileSettings.upgraded]'s one-time changes these settings have had. */
     val revision: Int = 0,
 )
+
+/** The Cinema preference survives switching to Classic, which never starts a banner player. */
+val ProfileSettings.autoplayBanner: Boolean
+    get() = browseTheme == BrowseTheme.CINEMA && heroEnabled && heroTrailers && !reduceMotion && previews != PreviewMode.OFF
 
 /** One-time changes to saved settings when a default changes for everyone. */
 fun ProfileSettings.upgraded(): ProfileSettings {
