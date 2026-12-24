@@ -8,6 +8,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
@@ -18,6 +19,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.Dp
@@ -80,7 +82,9 @@ internal fun CinemaRow(
         cursor = i.coerceIn(0, last)
         selectedId = items.getOrNull(cursor)?.id
     }
-    LaunchedEffect(index, meta?.id) { select(index) }
+    // Ordinary key presses already updated both values. Only reconcile a restored,
+    // removed or reordered item here.
+    if (index != cursor || selectedId != meta?.id) SideEffect { select(index) }
     LaunchedEffect(restoreIndex) {
         if (restoreIndex == null) return@LaunchedEffect
         select(index)
@@ -104,32 +108,46 @@ internal fun CinemaRow(
 
     val portrait = height * (2f / 3f)
     val expanded = height * (16f / 9f)
-    val width by animateDpAsState(if (focused) expanded else portrait, motionSpec(230), label = "cinema width")
+    val width = animateDpAsState(if (focused) expanded else portrait, motionSpec(230), label = "cinema width")
     val scroll = animateFloatAsState(index.toFloat(), motionSpec(230), label = "cinema scroll")
     val c = Vyrk.colors
     val gap = 11.dp
     val pitch = portrait + gap
+    @Composable
     fun card(i: Int): CinemaFace {
-        val title = items.getOrNull(i) ?: return CinemaFace(null, i, action = action)
-        return CinemaFace(title, i, row?.kind, library[title.id], newEpisodes[title.id].orEmpty(), row?.airs?.get(title.id))
+        val title = items.getOrNull(i) ?: return remember(i, action) { CinemaFace(null, i, action = action) }
+        val kind = row?.kind
+        val item = library[title.id]
+        val episodes = newEpisodes[title.id].orEmpty()
+        val airs = row?.airs?.get(title.id)
+        return remember(title, i, kind, item, episodes, airs) { CinemaFace(title, i, kind, item, episodes, airs) }
     }
     val face = card(index)
     val description = face.spoken()
     val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
     Column(modifier.fillMaxWidth()) {
         BoxWithConstraints(Modifier.fillMaxWidth().height(height + 8.dp).clipToBounds().padding(vertical = 4.dp)) {
-            // Limit work to the visible strip plus one spare poster at each end. The incoming
-            // poster slides under the stationary border while the landscape artwork dissolves.
-            val count = (maxWidth / pitch).toInt() + 2
-            val start = (index - 1).coerceAtLeast(0)
-            val end = (index + count).coerceAtMost(last)
-            Box(Modifier.padding(start = inset + width + gap).fillMaxSize().clipToBounds()) {
-                for (i in start..end) key(i) {
+            // Follow the animated position even when the remote repeats faster than the
+            // transition. Only crossing a card edge needs to change the poster set.
+            val available = maxWidth - inset - gap
+            val window by remember(available, width, pitch, scroll, last) {
+                derivedStateOf(structuralEqualityPolicy()) {
+                    cinemaWindow(scroll.value, (available - width.value) / pitch, last)
+                }
+            }
+            val first = window.first
+            Row(Modifier.fillMaxSize().padding(start = inset + gap).layout { measurable, constraints ->
+                val offset = width.value.roundToPx().coerceIn(0, constraints.maxWidth)
+                val remaining = constraints.maxWidth - offset
+                val strip = measurable.measure(constraints.copy(minWidth = remaining, maxWidth = remaining))
+                layout(constraints.maxWidth, strip.height) { strip.placeRelative(offset, 0) }
+            }.clipToBounds().wrapContentWidth(Alignment.Start, unbounded = true).graphicsLayer {
+                val delta = first - 1 - scroll.value
+                translationX = (if (rtl) -1 else 1) * delta * (portrait.roundToPx() + gap.roundToPx())
+            }, horizontalArrangement = Arrangement.spacedBy(gap)) {
+                for (i in window) key(i) {
                     val poster = card(i)
-                    Box(Modifier.size(portrait, height).graphicsLayer {
-                        val delta = (i - 1 - scroll.value).coerceIn(-2f, count.toFloat())
-                        translationX = (if (rtl) -1 else 1) * delta * pitch.toPx()
-                    }.clearAndSetSemantics { }.pointerInput(i, poster.meta, last) {
+                    Box(Modifier.size(portrait, height).clearAndSetSemantics { }.pointerInput(i, poster.meta, last) {
                         detectTapGestures { select(i); requester.requestFocus() }
                     }) {
                         CinemaCard(poster, portrait, height, wide = false)
@@ -152,7 +170,11 @@ internal fun CinemaRow(
                     }
                 },
                 onLongClick = { if (meta != null) callbacks.onLongClick(meta, index) else onAction() },
-                modifier = Modifier.padding(start = inset).size(width, height).onPlaced { coords[0] = it }
+                modifier = Modifier.padding(start = inset).height(height).layout { measurable, constraints ->
+                    val w = width.value.roundToPx().coerceIn(constraints.minWidth, constraints.maxWidth)
+                    val card = measurable.measure(constraints.copy(minWidth = w, maxWidth = w))
+                    layout(card.width, card.height) { card.place(0, 0) }
+                }.onPlaced { coords[0] = it }
                     .focusRequester(requester).onFocusChanged { focused = it.isFocused }
                     .semantics {
                         contentDescription = description
@@ -203,6 +225,13 @@ internal fun CinemaRow(
             }
         }
     }
+}
+
+/** The strip starts after the focused card. One extra title covers fractional scroll. */
+internal fun cinemaWindow(scroll: Float, visibleSlots: Float, last: Int): IntRange {
+    val first = scroll.toInt().coerceIn(0, last) + 1
+    val slots = kotlin.math.ceil(visibleSlots.coerceAtLeast(0f)).toInt()
+    return first..minOf(last, first + slots)
 }
 
 internal fun cinemaPosition(items: List<MetaPreview>, restore: Int?, cursor: Int, selectedId: String?, last: Int): Int {

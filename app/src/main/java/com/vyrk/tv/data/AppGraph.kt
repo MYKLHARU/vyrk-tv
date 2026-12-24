@@ -29,8 +29,14 @@ class AppGraph(val context: Context) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + kotlinx.coroutines.CoroutineExceptionHandler { _, e ->
         Diagnostics.log("app", "background task failed: ${e.javaClass.simpleName}")
     })
-    val http: OkHttpClient = OkHttpTransport.client("VYRK/${BuildConfig.VERSION_NAME} (Android TV)")
-    val transport = OkHttpTransport(http)
+    // Initialising OkHttp also initialises the platform TLS provider. Start it alongside
+    // local profile loading instead of blocking Application.onCreate on the main thread.
+    private val networkClient = lazy { OkHttpTransport.client("VYRK/${BuildConfig.VERSION_NAME} (Android TV)") }
+    val http: OkHttpClient by networkClient
+    val transport = OkHttpTransport(networkClient)
+    init {
+        scope.launch(Dispatchers.IO) { networkClient.value }
+    }
     val addonClient = AddonClient(
         transport, maxConcurrent = 8,
         onDecoded = { resource, ms, size, thread -> com.vyrk.tv.ui.Perf.log("decode $resource ${ms}ms ${size / 1024}KB on $thread") },

@@ -7,6 +7,31 @@ import kotlin.test.assertEquals
 class CinemaRowTest {
     private val movies = listOf("a", "b", "c").map { MetaPreview(id = it, type = "movie") }
 
+    @Test fun stripKeepsOneSpareAndNeverDuplicatesTheStationaryPosterAtRest() {
+        assertEquals(1..4, cinemaWindow(0f, 2.4f, 100))
+        assertEquals(38..41, cinemaWindow(37f, 3f, 100))
+        assertEquals(38..41, cinemaWindow(37.99f, 3f, 100))
+        assertEquals(39..42, cinemaWindow(38f, 3f, 100))
+    }
+
+    @Test fun stripCoversTheViewportDuringRapidMotionInEitherDirection() {
+        for (i in 0..360) for (slots in listOf(1f, 2.5f, 4.9f, 7f)) {
+            val scroll = i / 20f
+            val window = cinemaWindow(scroll, slots, 19)
+            val visibleEnd = minOf(19, kotlin.math.ceil(scroll + slots).toInt())
+            assertEquals(scroll.toInt() + 1, window.first)
+            kotlin.test.assertTrue(window.last in visibleEnd..19)
+            kotlin.test.assertTrue(window.count() <= kotlin.math.ceil(slots).toInt() + 1)
+        }
+    }
+
+    @Test fun stripHandlesSingleTitleFinalActionAndShrinkingCatalogues() {
+        kotlin.test.assertTrue(cinemaWindow(0f, 2.5f, 0).isEmpty())
+        assertEquals(3..3, cinemaWindow(2f, 2.5f, 3))
+        kotlin.test.assertTrue(cinemaWindow(3f, 2.5f, 3).isEmpty())
+        kotlin.test.assertTrue(cinemaWindow(17f, 2.5f, 2).isEmpty())
+    }
+
     @Test fun restoreWinsAndAlwaysTargetsATitle() {
         assertEquals(1, cinemaPosition(movies, 1, 0, "a", 3))
         assertEquals(2, cinemaPosition(movies, 9, 0, "a", 3))
