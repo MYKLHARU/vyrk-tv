@@ -2,7 +2,7 @@
 
 All user-visible changes. Versions follow `vX.Y.Z` tags.
 
-## Unreleased
+## v0.1.77
 
 - **Cinema theme for Android TV.** Choose Cinema in Settings → Profile & appearance → Theme. Each profile starts with Classic and remembers its own choice.
 - Cinema puts Play or Resume, More info and a Library button over a rounded banner. A soft glow follows the artwork and the trailer. Use the two arrow buttons to browse titles.
