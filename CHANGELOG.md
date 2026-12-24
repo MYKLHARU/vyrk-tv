@@ -2,11 +2,11 @@
 
 All user-visible changes. Versions follow `vX.Y.Z` tags.
 
-## Unreleased
+## v0.1.78
 
-- VYRK starts network setup in the background. Cinema now scrolls posters together, loads nearby artwork at card size and skips work on titles you pass quickly.
-- In **Cinema** on Android TV, use Left and Right to slide posters past a fixed white frame. The selected title expands into a wide card with its details and synopsis below. Up and Down switch rows. Each row remembers its selection while you browse.
-- This applies to browsing, Continue Watching, Top 10, Upcoming Episodes, Search results and Related titles. Poster size and Reduce motion still work. Classic keeps its own Expanding cards setting.
+- **New Cinema rows on Android TV.** Press Left or Right to slide posters past a fixed white frame. The selected title expands into a wide card with its details and synopsis underneath. Press Up or Down to switch rows. Each row remembers where you were.
+- The new rows work across browse tabs, Continue Watching, Top 10, Upcoming Episodes, search results and related titles. Cinema keeps its featured banner, poster sizes and Reduce motion support. Classic keeps its original layout and Expanding cards setting.
+- **Quicker startup and smoother browsing.** VYRK starts network setup in the background. Cinema loads nearby artwork at card size and skips extra work when you scroll quickly.
 
 ## v0.1.77
 
