@@ -176,7 +176,13 @@ not run yet.
 | Continue Watching first row, newest first, Resume focused on open | `BrowsePage` | Done | E2E |
 | Remove from Continue Watching (RewindLibraryItem) everywhere, toast 3.5 s, focus to neighbour or hero | `ItemMenu`, `LibraryRules.rewind` | Done | E2E |
 | Item menu entries | `ItemMenu` | Done | E2E |
-| New episodes: eligibility, lastVideosIds every 6 h, released after last watched and not in the future | `core/library/NewEpisodes.kt` | Built | core |
+| New episodes: eligibility, lastVideosIds at most every 6 h (at start, on coming back, or at once when a series is added), released after last watched and not in the future; the badge goes once watched, a failed check keeps it | `core/library/NewEpisodes.kt`, `ProfileSession.refreshNewEpisodes` | Built | core, logic tests, E2E journey |
+| Season progress: watched of aired and episodes to come per season, a line under started seasons; "N left" on started series in the Library, from the last episode watched, with ✓ only when none are left | `EpisodeGuide.progress/left`, `InfoPage`, `data/LibraryFacts.kt`, `browse/EpisodesLeft.kt` | Built | core, E2E journey |
+| Clock in the top bar, shared with the title page: device's 12/24-hour format, read on the minute and on resume; left out when Search would have under 112 dp | `components/Clock.kt`, `MainScreen.ifRoomBeside` | Built | E2E journey |
+| Library filters: in progress / not started / finished, genre, year or decade, lowest IMDb score, combined, with counts; facts from add-ons (series a hundred per request, films one each, four at a time) kept a month in the profile's `facts.json` | `LibraryFilters`, `data/LibraryFacts.kt`, `LibraryScreen`, `overlays/ChoiceMenu.kt` | Built | core, logic, E2E journey |
+| Mark watched on a series ticks its aired episodes (synced); Mark unwatched restores the ticks it replaced in this session, else clears a finished series, and leaves one watched in part alone | `ProfileSession.markWatched`, `EpisodeGuide.aired` | Built | logic, E2E journey |
+| Upcoming Episodes on Home: the next episode of each show in the library or Continue Watching, within 90 days, soonest first; one `calendarVideosIds` request per add-on, kept 6 h; no anime; Hide row | `core/library/UpcomingEpisodes.kt`, `browse/Upcoming.kt`, `ProfileSession.calendar` | Built | core, logic tests, E2E journey |
+| Arrange Home rows: pick a row up with OK, move it, put it down; a switch per row; Reset order; new rows appear after their usual neighbour; hiding from Home keeps the row on other tabs | `core/catalog/RowOrder.kt`, `browse/HomeRows.kt`, `overlays/HomeRowsPanel.kt` | Built | core, unit tests, E2E journey |
 
 ## Search, settings, design, remote
 

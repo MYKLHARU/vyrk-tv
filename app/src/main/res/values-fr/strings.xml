@@ -31,6 +31,8 @@
     <string name="anime_no_matches">Aucun titre correspondant sur cette page. Les genres dépendent des étiquettes du module.</string>
     <string name="any">Toutes</string>
     <string name="app_language">Langue de l\'app</string>
+    <string name="arrange">Organiser</string>
+    <string name="arrange_home_rows">Organiser les rangées</string>
     <string name="ask_each_time">Demander à chaque fois</string>
     <string name="ask_still_watching">Demander si je regarde toujours</string>
     <string name="audio">Audio</string>
@@ -110,6 +112,7 @@
     <string name="debrid_sign_in_failed">Connexion impossible. Réessayez.</string>
     <string name="debrid_signed_out">%1$s a déconnecté VYRK. Reconnectez-le dans Réglages › Flux.</string>
     <string name="debrid_waiting">En attente de votre validation sur Real-Debrid…</string>
+    <string name="decade_n">Années %1$d</string>
     <string name="default_player">Lecteur par défaut</string>
     <string name="default_player_hint">Ouvre les flux dans un autre lecteur installé. Vous pouvez aussi en choisir un dans Sources pendant la lecture.</string>
     <string name="default_profile_name">Moi</string>
@@ -133,6 +136,8 @@
     <string name="encode">Encode</string>
     <string name="ends_at">Fin à %1$s</string>
     <string name="episodes">Épisodes</string>
+    <string name="episodes_left">Reste %1$d</string>
+    <string name="episodes_to_come">%1$d à venir</string>
     <string name="excl_codec">ce téléviseur ne décode pas ce format vidéo</string>
     <string name="excl_decoder">résolution supérieure au décodeur du téléviseur</string>
     <string name="excl_dolby_vision">Dolby Vision uniquement, que ce téléviseur ne décode pas</string>
@@ -164,6 +169,7 @@
     <string name="featured_hero_desc">Grands titres mis en avant en haut de l\'Accueil</string>
     <string name="filter_all">Tout</string>
     <string name="finding_sources">Recherche des sources…</string>
+    <string name="finished">Terminés</string>
     <string name="first_aired">Première diffusion</string>
     <string name="forget">Oublier</string>
     <string name="forward_10">Avancer de 10 secondes</string>
@@ -186,7 +192,12 @@
     <string name="hint_play_pause">Lecture / pause</string>
     <string name="hint_seek">Parcourir la barre</string>
     <string name="home_channel_name">VYRK : Pour vous</string>
+    <string name="home_rows">Rangées de l\'accueil</string>
+    <string name="home_rows_desc">Choisissez les rangées de l\'accueil et leur ordre</string>
+    <string name="home_rows_hint">OK Prendre une rangée  ·  ▶ L\'afficher ou la masquer</string>
+    <string name="home_rows_moving">▲ ▼ Déplacer  ·  OK Poser  ·  Retour Annuler</string>
     <string name="in_library">Dans la bibliothèque</string>
+    <string name="in_progress">En cours</string>
     <string name="incomplete_stream_body">Ce flux est peut-être incomplet. Essayez un autre flux ou réessayez depuis le début.</string>
     <string name="incomplete_stream_title">L’épisode s’est terminé plus tôt que prévu</string>
     <string name="install">Installer</string>
@@ -233,6 +244,7 @@
     <string name="no_account">Non connecté. Votre bibliothèque est enregistrée sur ce téléviseur.</string>
     <string name="no_details">Pas encore de détails pour ce titre.</string>
     <string name="no_episodes">Aucun module n\'a fourni d\'épisodes pour ce titre.</string>
+    <string name="no_filter_matches">Aucun titre ne correspond à ces filtres.</string>
     <string name="no_hidden">Rien de masqué.</string>
     <string name="no_picture_trying_next">Aucune image avec cette source. Essai de la suivante.</string>
     <string name="no_results">Aucun résultat pour « %1$s »</string>
@@ -247,6 +259,7 @@
     <string name="not_affiliated">VYRK n\'héberge aucun contenu et n\'est pas affilié à Stremio.</string>
     <string name="not_now">Pas maintenant</string>
     <string name="not_playable_here">Illisible sur ce téléviseur</string>
+    <string name="not_started">Pas commencés</string>
     <string name="nothing_played">Aucune source n\'a été lue. Essayez une autre source ou vérifiez votre connexion.</string>
     <string name="off">Désactivé</string>
     <string name="ok">OK</string>
@@ -299,6 +312,7 @@
     <string name="previews">Aperçus</string>
     <string name="production">Production</string>
     <string name="quick_subtitles">Activer ou désactiver les sous-titres</string>
+    <string name="rating">Note</string>
     <string name="rating_attribution">Note IMDb, via vos modules.</string>
     <string name="ratings">Notes</string>
     <string name="ready_when_you_are">Prêt quand vous l\'êtes</string>
@@ -315,6 +329,7 @@
     <string name="remove_from_library">Retirer de la bibliothèque</string>
     <string name="removed_from_cw">%1$s retiré de Reprendre la lecture</string>
     <string name="reset">Réinitialiser</string>
+    <string name="reset_order">Ordre d\'origine</string>
     <string name="restore_rows">Restaurer %1$d rangées</string>
     <string name="resume">Reprendre</string>
     <string name="retry">Réessayer</string>
@@ -327,6 +342,7 @@
     <string name="search_hint">Rechercher des films et séries</string>
     <string name="searching">Recherche…</string>
     <string name="season_n">Saison %1$d</string>
+    <string name="season_watched">%1$d sur %2$d vus</string>
     <string name="seasons_count">%1$d saisons</string>
     <string name="see_all">Tout voir</string>
     <string name="session_expired">Votre session Stremio a expiré. Vos données sont conservées. Reconnectez-vous pour synchroniser.</string>
@@ -427,6 +443,8 @@
     <string name="time_m">%1$d min</string>
     <string name="time_m_short">%1$dm</string>
     <string name="timeline_hint">◀ ▶ Parcourir · ▲ Chapitres · OK Aller</string>
+    <string name="today">Aujourd\'hui</string>
+    <string name="tomorrow">Demain</string>
     <string name="top10_add">Ajouter les rangées Top 10</string>
     <string name="top10_card_body">Ajoute le module tiers gratuit Streaming Catalogs, qui liste les titres populaires de chaque service.</string>
     <string name="top10_card_title">Le Top 10 de vos services de streaming</string>
@@ -457,6 +475,7 @@
     <string name="up_next">À suivre</string>
     <string name="up_next_in">À suivre : %1$s dans %2$d s</string>
     <string name="up_to_date">Vous avez la dernière version.</string>
+    <string name="upcoming_episodes">Épisodes à venir</string>
     <string name="update_failed">Échec de la recherche de mises à jour : %1$s</string>
     <string name="update_install_failed">Impossible d\'installer la mise à jour : %1$s</string>
     <string name="update_needs_permission">VYRK %1$s est disponible. Pour les mises à jour automatiques, autorisez VYRK à installer des applis : Paramètres › À propos et mises à jour › Télécharger et installer.</string>
@@ -470,4 +489,5 @@
     <string name="watched">Vu</string>
     <string name="writer">Scénariste</string>
     <string name="writers">Scénario</string>
+    <string name="year">Année</string>
 </resources>

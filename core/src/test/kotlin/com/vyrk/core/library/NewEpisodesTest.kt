@@ -46,7 +46,19 @@ class NewEpisodesTest {
             Video("tt1:1:2", season = 1, episode = 2, released = iso(now - 2 * day)),
             Video("tt1:1:3", season = 1, episode = 3, released = iso(now + 5 * day)),
         ))
-        assertEquals(setOf("tt1:1:2"), NewEpisodes.newVideoIds(series(), meta, now))
+        assertEquals(mapOf("tt1:1:2" to now - 2 * day), NewEpisodes.newVideos(series(), meta, now))
+        assertTrue(NewEpisodes.newVideos(series(lastWatched = null), meta, now).isEmpty())
+    }
+
+    @Test
+    fun anEpisodeStopsBeingNewOnceItsShowIsWatchedOrGone() {
+        val found = mapOf("tt1" to mapOf("tt1:1:4" to now - 3 * day, "tt1:1:5" to now - day))
+        fun left(item: LibraryItem?) = NewEpisodes.stillNew(found, listOfNotNull(item).associateBy { it.id }, now)["tt1"]?.keys
+        assertEquals(setOf("tt1:1:4", "tt1:1:5"), left(series()))
+        assertEquals(setOf("tt1:1:5"), left(series(lastWatched = now - 3 * day))) // episode 4 marked watched
+        assertNull(left(series(lastWatched = now)))
+        assertNull(left(series(removed = true)))
+        assertNull(left(null))
     }
 
     @Test
@@ -67,5 +79,6 @@ class NewEpisodesTest {
         assertEquals(1, reqs.size)
         assertEquals("last-videos", reqs[0].catalogId)
         assertEquals("tt2,tt9", reqs[0].ids) // first two by order, then sorted
+        assertTrue(NewEpisodes.requests(listOf(Descriptor(m, "https://x/manifest.json")), listOf(series()), UpcomingEpisodes.EXTRA).isEmpty())
     }
 }

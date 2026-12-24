@@ -30,6 +30,8 @@ sealed interface Overlay {
     data class SeeAll(val title: String, val ref: com.vyrk.core.catalog.CatalogRef,
         val animeOnly: Boolean = false, val browseType: String? = null, val genre: String? = null) : Overlay
     data class Person(val id: Long, val name: String) : Overlay
+    /** Arrange Home rows, from Settings or a Home title's menu ([origin]). */
+    data class HomeRows(val origin: Origin? = null) : Overlay
     /** The avatar's menu in the top bar: switch profile, Settings. */
 }
 

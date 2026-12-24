@@ -51,6 +51,8 @@ data class ProfileSettings(
     val expandCards: Boolean = false,
     val blurUnwatched: Boolean = false,
     val hiddenRows: Set<String> = emptySet(),
+    /** Home's rows in the order chosen in Arrange Home rows, by row ID; empty for VYRK's own order. */
+    val homeRowOrder: List<String> = emptyList(),
     val top10CardDismissed: Boolean = false,
     val preset: Preset = Preset.BALANCED,
     val maxResolution: Int? = null,
@@ -145,13 +147,17 @@ data class SessionState(
     val titleMemory: Map<String, TitleMemory> = emptyMap(),
     val hiddenContinueWatching: Set<String> = emptySet(),
     val recentSearches: List<String> = emptyList(),
-    val newEpisodes: Map<String, Set<String>> = emptyMap(),
-    val newEpisodesCheckedMs: Long? = null,
+    /** Release times of the episodes marked New, by series, then video ID. */
+    val newEpisodeReleases: Map<String, Map<String, Long>> = emptyMap(),
+    val newEpisodesAskedMs: Long? = null,
     val pendingIds: Set<String> = emptySet(),
     val addonsRevision: Long = 0,
     val addonsSyncedRevision: Long = 0,
     val addonsAccountEmail: String? = null,
     val signedOut: Boolean = false,
-)
+) {
+    /** Video IDs marked New, by series. */
+    val newEpisodes: Map<String, Set<String>> get() = newEpisodeReleases.mapValues { it.value.keys }
+}
 
 val ProfileColors = listOf(0xFFA9E1F3, 0xFF6EA8FF, 0xFF7FD1C7, 0xFFB79CFF, 0xFFFFB86B, 0xFFFF7A90)

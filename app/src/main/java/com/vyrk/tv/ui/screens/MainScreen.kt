@@ -71,6 +71,8 @@ import com.vyrk.tv.ui.theme.Dimens
 import com.vyrk.tv.ui.theme.Vyrk
 import com.vyrk.tv.ui.traceFocus
 import com.vyrk.tv.ui.tryRequestFocus
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.launch
 
 @Composable
 fun MainScreen(session: ProfileSession) {
@@ -110,6 +112,12 @@ fun MainScreen(session: ProfileSession) {
                 Section.TABS -> tabReqs.getValue(app.tab).requestFocus()
             }
         }
+    }
+
+    // VYRK can stay open for days on a TV: look for new episodes on coming back too (at most every six hours).
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(session) {
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) { session.scope.launch { session.refreshNewEpisodes(force = false) } }
     }
 
     val rowStore = remember(session) { com.vyrk.tv.ui.browse.RowStore() }
@@ -232,6 +240,8 @@ fun MainScreen(session: ProfileSession) {
             }
             Spacer(Modifier.width(10.dp))
             NavGear(active = app.section == Section.SETTINGS, settingsReq) { app.section = Section.SETTINGS }
+            // In the corner, where the title page and the player have theirs.
+            com.vyrk.tv.ui.components.Clock(Modifier.ifRoomBeside(112.dp).padding(start = 14.dp), Vyrk.type.titleM)
         }
 
     }
@@ -356,6 +366,15 @@ private fun NavGear(active: Boolean, requester: FocusRequester, onSelect: () -> 
         Icon(R.drawable.ic_cog, null, Modifier.size(18.dp), tint = if (focused) c.goldHighlight else c.gold)
     }
 }
+
+/** Leaves this out when the bar has less than [others] left beside it: with long tab names and a Live tab, Search keeps its place. */
+private fun Modifier.ifRoomBeside(others: androidx.compose.ui.unit.Dp): Modifier = this.then(
+    Modifier.layout { measurable, constraints ->
+        val p = measurable.measure(constraints.copy(minWidth = 0, maxWidth = androidx.compose.ui.unit.Constraints.Infinity))
+        if (p.width + others.roundToPx() > constraints.maxWidth) layout(0, 0) {}
+        else layout(p.width, p.height) { p.place(0, 0) }
+    }
+)
 
 private fun Tab.isCatalogue() = this == Tab.HOME || this == Tab.MOVIES || this == Tab.SERIES || this == Tab.ANIME || this == Tab.LIVE
 

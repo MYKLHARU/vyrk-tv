@@ -33,7 +33,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -48,6 +47,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
@@ -282,7 +283,7 @@ fun InfoPage(o: Overlay.Info) {
         // On the second stop the title's name stays in view, top left, above the tabs.
         Text(name, style = Vyrk.type.headlineS, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = Dimens.screenMargin, top = 18.dp, end = 160.dp).graphicsLayer { alpha = progress() })
-        Clock(Modifier.align(Alignment.TopEnd).padding(top = 18.dp, end = Dimens.screenMargin))
+        com.vyrk.tv.ui.components.Clock(Modifier.align(Alignment.TopEnd).padding(top = 18.dp, end = Dimens.screenMargin))
         playingExtra?.let { x -> ExtraPlayer(x) }
     }
 }
@@ -387,7 +388,7 @@ private fun HeroActions(meta: MetaPreview, item: LibraryItem?, isSeries: Boolean
         VyrkIconButton(if (inLib) R.drawable.ic_check else R.drawable.ic_plus, str(if (inLib) R.string.in_library else R.string.add_to_library),
             onClick = { if (inLib) session.removeFromLibrary(meta.id) else session.addToLibrary(meta) },
             size = ACTION_H, modifier = Modifier.traceFocus("info:library"))
-        val watched = item?.watched == true
+        val watched = item?.watched == true && com.vyrk.tv.ui.browse.rememberEpisodesLeft(session, item) <= 0
         VyrkIconButton(R.drawable.ic_eye, str(if (watched) R.string.mark_unwatched else R.string.mark_watched),
             onClick = { session.markWatched(meta, !watched) }, size = ACTION_H, active = watched, modifier = Modifier.traceFocus("info:mark_watched"))
     }
@@ -435,15 +436,6 @@ private fun InfoTabBar(tabs: List<InfoTab>, shown: InfoTab, openReq: FocusReques
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(c.text.copy(alpha = 0.08f)))
     }
-}
-
-/** The time, top right, as on the player. */
-@Composable
-private fun Clock(modifier: Modifier) {
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(15_000) } }
-    val fmt = remember { java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT) }
-    Text(fmt.format(java.util.Date(now)), style = Vyrk.type.headlineS, color = Vyrk.colors.text.copy(alpha = 0.9f), modifier = modifier)
 }
 
 @Composable
@@ -513,6 +505,7 @@ private fun SeasonGuide(meta: MetaItem?, loading: Boolean, item: LibraryItem?, n
     val wb = item?.watchedBitField(meta.videos)
     val now = System.currentTimeMillis()
     val upNextId = remember(meta.id, item, wb) { EpisodeGuide.upNextId(meta.videos, item, wb, now) }
+    val seasonProgress = remember(meta, item?.state?.watched) { EpisodeGuide.progress(meta.videos, wb, now) }
     var season by remember(meta.id) { mutableStateOf(EpisodeGuide.startSeason(meta.videos, item, upNextId)) }
     var menuFor by remember { mutableStateOf<String?>(null) }
     val eps = meta.videos.filter { it.season == season }.sortedBy { it.episode ?: 0 }
@@ -528,6 +521,7 @@ private fun SeasonGuide(meta: MetaItem?, loading: Boolean, item: LibraryItem?, n
         ) {
             items(seasons) { s ->
                 SeasonTab(if (s == 0) str(R.string.specials) else str(R.string.season_n, s), selected = s == season, onClick = { season = s }, trace = "season:$s",
+                    done = seasonProgress[s]?.let { if (it.aired > 0) it.watched / it.aired.toFloat() else 0f } ?: 0f,
                     modifier = if (s == season) Modifier.focusRequester(seasonReq) else Modifier)
             }
         }
@@ -535,7 +529,13 @@ private fun SeasonGuide(meta: MetaItem?, loading: Boolean, item: LibraryItem?, n
         VyrkButton(str(R.string.mark_season_watched), icon = R.drawable.ic_check, style = ButtonStyle.OUTLINE, height = 32.dp, horizontalPadding = 12.dp,
             shape = Dimens.pillShape, modifier = Modifier.traceFocus("season:mark"), onClick = { onMark(eps, true) })
     }
-    Spacer(Modifier.height(10.dp))
+    val current = seasonProgress[season]
+    val facts = listOfNotNull(
+        current?.takeIf { it.aired > 0 }?.let { str(R.string.season_watched, it.watched, it.aired) },
+        current?.takeIf { it.toCome > 0 }?.let { str(R.string.episodes_to_come, it.toCome) },
+    )
+    if (facts.isNotEmpty()) Text(facts.joinToString("  ·  "), style = Vyrk.type.bodyS, color = c.stageTextSecondary, maxLines = 1, modifier = Modifier.padding(start = 16.dp, top = 4.dp))
+    Spacer(Modifier.height(8.dp))
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     // Open a season at its next episode, so it is the first thing in view.
     LaunchedEffect(season, upNextId) {
@@ -556,9 +556,9 @@ private fun SeasonGuide(meta: MetaItem?, loading: Boolean, item: LibraryItem?, n
                     onClick = { if (!future) onPlay(v) }, onMenu = { menuFor = if (menuFor == v.id) null else v.id },
                 )
                 if (menuFor == v.id) WrapRow(modifier = Modifier.padding(top = 6.dp, start = 4.dp), spacing = 6.dp) {
-                    VyrkButton(str(if (watched) R.string.mark_unwatched else R.string.mark_watched), onClick = { onMark(listOf(v), !watched); menuFor = null })
-                    VyrkButton(str(R.string.mark_previous_watched), onClick = { onMark(LibraryRules.videosUpTo(meta, v), true); menuFor = null })
-                    VyrkButton(str(R.string.mark_season_unwatched), onClick = { onMark(eps, false); menuFor = null })
+                    VyrkButton(str(if (watched) R.string.mark_unwatched else R.string.mark_watched), modifier = Modifier.traceFocus("episode:mark"), onClick = { onMark(listOf(v), !watched); menuFor = null })
+                    VyrkButton(str(R.string.mark_previous_watched), modifier = Modifier.traceFocus("episode:mark_previous"), onClick = { onMark(LibraryRules.videosUpTo(meta, v), true); menuFor = null })
+                    VyrkButton(str(R.string.mark_season_unwatched), modifier = Modifier.traceFocus("episode:mark_season"), onClick = { onMark(eps, false); menuFor = null })
                 }
             }
         }
@@ -567,7 +567,10 @@ private fun SeasonGuide(meta: MetaItem?, loading: Boolean, item: LibraryItem?, n
 
 /** A season tab. Selected (a raised pill with an accent edge) and focused (lit with the accent) look different, so the open season is never mistaken for focus. */
 @Composable
-private fun SeasonTab(label: String, selected: Boolean, onClick: () -> Unit, trace: String, modifier: Modifier = Modifier) {
+private fun SeasonTab(label: String, selected: Boolean, onClick: () -> Unit, trace: String, modifier: Modifier = Modifier,
+    /** How much of the season has been watched, 0 to 1: a thin line under its name once there is any. */
+    done: Float = 0f,
+) {
     val c = Vyrk.colors
     Surface(
         onClick = onClick,
@@ -585,7 +588,12 @@ private fun SeasonTab(label: String, selected: Boolean, onClick: () -> Unit, tra
         scale = ClickableSurfaceDefaults.scale(focusedScale = com.vyrk.tv.ui.theme.focusZoom(1.04f)),
         glow = ClickableSurfaceDefaults.glow(focusedGlow = androidx.tv.material3.Glow.None),
     ) {
-        Row(Modifier.fillMaxHeight().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxHeight().padding(horizontal = 14.dp).drawBehind {
+            if (done <= 0f) return@drawBehind
+            val y = size.height - 4.dp.toPx()
+            fun line(to: Float, color: Color) = drawLine(color, Offset(0f, y), Offset(size.width * to, y), 2.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round)
+            line(1f, c.text.copy(alpha = 0.16f)); line(done.coerceAtMost(1f), c.accent)
+        }, verticalAlignment = Alignment.CenterVertically) {
             Text(label, style = Vyrk.type.labelL, maxLines = 1)
         }
     }

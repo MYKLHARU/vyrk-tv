@@ -103,6 +103,9 @@ class WatchedBitField private constructor(private val bitfield: BitField8, val v
         return pos >= 0 && bitfield.get(pos)
     }
 
+    /** The IDs of every video marked watched. */
+    fun watchedIds(): Set<String> = videoIds.filterIndexedTo(HashSet()) { i, _ -> bitfield.get(i) }
+
     fun setVideo(videoId: String, v: Boolean) {
         val pos = videoIds.indexOf(videoId)
         if (pos >= 0) bitfield.set(pos, v)

@@ -40,7 +40,10 @@ MANIFEST = {
     "types": ["movie", "series"],
     "idPrefixes": ["tt", "vyrk-"],
     "catalogs": [
-        {"type": "movie", "id": "vyrk-test-search", "name": "Test search", "extra": [{"name": "search", "isRequired": True}]}
+        {"type": "movie", "id": "vyrk-test-search", "name": "Test search", "extra": [{"name": "search", "isRequired": True}]},
+        # As Cinemeta declares it: the coming episodes of the shows asked for.
+        {"type": "series", "id": "calendar-videos", "extra": [{"name": "calendarVideosIds", "isRequired": True, "optionsLimit": 100}]},
+        {"type": "series", "id": "last-videos", "extra": [{"name": "lastVideosIds", "isRequired": True, "optionsLimit": 100}]},
     ],
     "behaviorHints": {"configurable": False},
 }
@@ -201,9 +204,30 @@ class Handler(SimpleHTTPRequestHandler):
         if path.startswith("/meta/series/vyrk-"):
             mid = path.rsplit("/", 1)[-1].removesuffix(".json")
             runtime = "45 min" if mid == "vyrk-short" else "10 min"
-            return self._json({"meta": {"id": mid, "type": "series", "name": "VYRK Playback Fixture", "runtime": runtime,
+            name = "VYRK New Episode Fixture" if mid.startswith("vyrk-new") else "VYRK Season Fixture" if mid == "vyrk-season" else "VYRK Playback Fixture"
+            tomorrow = time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(time.time() + 24 * 3600))
+            aired = [(n, "2020-01-01T00:00:00.000Z") for n in (1, 2)]
+            genres = ["A VYRK Genre"] if mid == "vyrk-season" else []
+            return self._json({"meta": {"id": mid, "type": "series", "name": name, "runtime": runtime, "genres": genres,
                 "videos": [{"id": f"{mid}:1:{n}", "title": f"Episode {n}", "season": 1, "episode": n,
-                    "released": "2020-01-01T00:00:00.000Z", "runtime": runtime} for n in (1, 2)]}})
+                    "released": at, "runtime": runtime} for n, at in aired + ([(3, tomorrow)] if mid == "vyrk-season" else [])]}})
+        if path.startswith("/catalog/series/calendar-videos/calendarVideosIds="):
+            # Cinemeta's shape: full details under metasDetailed, null for a show it doesn't know.
+            # Only vyrk-full has an episode to come, this time tomorrow.
+            ids = path.split("calendarVideosIds=", 1)[1].removesuffix(".json").split(",")
+            tomorrow = time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(time.time() + 24 * 3600))
+            return self._json({"metasDetailed": [{"id": i, "type": "series", "name": "VYRK Playback Fixture",
+                "poster": f"{BASE}/artwork/wide.png", "videos": [
+                    {"id": f"{i}:1:{n}", "name": f"Episode {n}", "season": 1, "episode": n, "released": at}
+                    for n, at in ((1, "2020-01-01T00:00:00.000Z"), (3, tomorrow))]} if i == "vyrk-full" else None for i in ids]})
+        if path.startswith("/catalog/series/last-videos/lastVideosIds="):
+            # The vyrk-new shows always have an episode that aired five seconds ago: not new to one
+            # just added to the library, new to one added before that.
+            ids = path.split("lastVideosIds=", 1)[1].removesuffix(".json").split(",")
+            aired = time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(time.time() - 5))
+            return self._json({"metasDetailed": [{"id": i, "type": "series", "name": "VYRK New Episode Fixture",
+                "videos": [{"id": f"{i}:1:3", "name": "Episode 3", "season": 1, "episode": 3, "released": aired}]}
+                if i.startswith("vyrk-new") else None for i in ids]})
         if path.startswith("/stream/"):
             parts = path[len("/stream/"):].removesuffix(".json").split("/")
             vid = parts[1] if len(parts) > 1 else ""

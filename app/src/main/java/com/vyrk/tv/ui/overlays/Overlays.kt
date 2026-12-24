@@ -55,6 +55,7 @@ import com.vyrk.tv.ui.browse.CW_ROW
 import com.vyrk.tv.ui.browse.Poster
 import com.vyrk.tv.ui.browse.RowKind
 import com.vyrk.tv.ui.browse.RowState
+import com.vyrk.tv.ui.browse.hiddenKey
 import com.vyrk.tv.ui.browse.posterState
 import com.vyrk.tv.ui.components.ButtonStyle
 import com.vyrk.tv.ui.components.QrCode
@@ -83,6 +84,7 @@ fun Overlays() {
                     is Overlay.Message -> com.vyrk.tv.ui.components.MenuColors { MessageBox(o) }
                     is Overlay.SeeAll -> SeeAll(o)
                     is Overlay.Person -> PersonPage(o)
+                    is Overlay.HomeRows -> com.vyrk.tv.ui.components.MenuColors { HomeRowsPanel() }
                 }
             }
         }
@@ -91,7 +93,7 @@ fun Overlays() {
 
 fun closeOverlay(app: AppState, o: Overlay) {
     app.overlays.remove(o)
-    val origin = when (o) { is Overlay.Info -> o.origin; is Overlay.ItemMenu -> o.origin; else -> null }
+    val origin = when (o) { is Overlay.Info -> o.origin; is Overlay.ItemMenu -> o.origin; is Overlay.HomeRows -> o.origin; else -> null }
     if (origin != null && app.overlays.isEmpty()) app.restore = origin
 }
 
@@ -177,15 +179,17 @@ private fun ItemMenu(o: Overlay.ItemMenu) {
                 if (inLib) session.removeFromLibrary(o.meta.id) else session.addToLibrary(o.meta)
                 closeOverlay(app, o)
             })
-            VyrkButton(str(if (item?.watched == true) R.string.mark_unwatched else R.string.mark_watched), icon = R.drawable.ic_check, modifier = full.traceFocus("menu:watched"), onClick = {
-                session.markWatched(o.meta, item?.watched != true); closeOverlay(app, o)
+            // A series with episodes left isn't watched yet, whatever Stremio's flag says.
+            val watched = item?.watched == true && com.vyrk.tv.ui.browse.rememberEpisodesLeft(session, item) <= 0
+            VyrkButton(str(if (watched) R.string.mark_unwatched else R.string.mark_watched), icon = R.drawable.ic_check, modifier = full.traceFocus("menu:watched"), onClick = {
+                session.markWatched(o.meta, !watched); closeOverlay(app, o)
             })
             val rowKey = o.origin?.rowKey
             if (rowKey != null && rowKey != CW_ROW) VyrkButton(str(R.string.hide_row), modifier = full.traceFocus("menu:hide_row"), onClick = {
-                val catalogKey = rowKey.removeSuffix(RowKind.CATALOG.name).removeSuffix(RowKind.TOP10.name)
-                session.updateSettings { it.copy(hiddenRows = it.hiddenRows + catalogKey) }
-                app.overlays.remove(o)
+                session.updateSettings { it.copy(hiddenRows = it.hiddenRows + hiddenKey(rowKey)) }
+                closeOverlay(app, o) // the row is gone: focus goes to Watch now
             })
+            if (o.origin?.tab == Tab.HOME.key) VyrkButton(str(R.string.arrange_home_rows), modifier = full.traceFocus("menu:arrange_rows"), onClick = { app.replaceTop(Overlay.HomeRows(o.origin)) })
             VyrkButton(str(R.string.close), modifier = full.traceFocus("menu:close"), onClick = { closeOverlay(app, o) })
         }
     }

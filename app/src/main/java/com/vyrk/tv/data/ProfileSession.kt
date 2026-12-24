@@ -13,11 +13,13 @@ import com.vyrk.core.addon.ProtocolJson
 import com.vyrk.core.addon.Redact
 import com.vyrk.core.addon.Video
 import com.vyrk.core.catalog.CatalogRules
+import com.vyrk.core.library.EpisodeGuide
 import com.vyrk.core.library.LibraryItem
 import com.vyrk.core.library.LibraryRules
 import com.vyrk.core.library.LibrarySync
 import com.vyrk.core.library.NewEpisodes
 import com.vyrk.core.library.PendingChanges
+import com.vyrk.core.library.UpcomingEpisodes
 import com.vyrk.core.stream.RankPrefs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CancellationException
@@ -35,6 +37,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.JsonArray
@@ -103,6 +106,9 @@ class ProfileSession(
     private val libraryFile = File(dir, "library.json")
     private val settingsFile = File(dir, "settings.json")
     private val stateFile = File(dir, "state.json")
+
+    /** Genres, years, scores and episodes left, for the Library. */
+    val facts = LibraryFacts(File(dir, "facts.json"), addonClient, ::effectiveAddons) { closed }
 
     /** Add-ons this profile uses, plus other profiles' shared stream add-ons when enabled. */
     fun effectiveAddons(): List<Descriptor> {
@@ -362,8 +368,11 @@ class ProfileSession(
                 val items = plan.pull.chunked(200).flatMap { accountApi.datastoreGet(key, it) }
                 // Atomic: a local change made while this merges (progress, Add to library) must
                 // not be replaced by the copy read before it.
+                val known = _library.value.keys
                 _library.update { LibraryRules.merge(it, items) }
                 saveLibrary()
+                updateState { it.copy(newEpisodeReleases = NewEpisodes.stillNew(it.newEpisodeReleases, _library.value, now)) }
+                if (items.any { it.shouldPullNotifications && it.id !in known }) scope.launch { refreshNewEpisodes(force = true) }
             }
             plan.push.forEach { pending.mark(it) }
             pushPending()
@@ -422,7 +431,7 @@ class ProfileSession(
         _library.update { it + (stamped.id to stamped) }
         pending.mark(stamped.id)
         saveLibrary()
-        updateState { it.copy(pendingIds = pending.ids()) }
+        updateState { it.copy(pendingIds = pending.ids(), newEpisodeReleases = NewEpisodes.stillNew(it.newEpisodeReleases, _library.value, now)) }
         if (pushSoon) schedulePush()
     }
 
@@ -446,7 +455,37 @@ class ProfileSession(
 
     fun restoreHidden(id: String) = updateState { s -> s.copy(hiddenContinueWatching = s.hiddenContinueWatching - id) }
 
-    fun markWatched(meta: MetaPreview, watched: Boolean) = putItem(LibraryRules.markWatched(itemFor(meta), watched, now))
+    /** The episode marks a series had before it was marked watched as a whole, and what they became. */
+    private val marksBefore = java.util.concurrent.ConcurrentHashMap<String, Pair<String?, String?>>()
+
+    /** Marks a title at once. Stremio's flag says nothing about a series' episodes: they follow in the returned job. */
+    fun markWatched(meta: MetaPreview, watched: Boolean): Job? {
+        putItem(LibraryRules.markWatched(itemFor(meta), watched, now))
+        return if (meta.type == "series") scope.launch { markEpisodes(meta, watched) } else null
+    }
+
+    /**
+     * Marks a series' aired episodes watched. Unmarking puts back the marks this replaced, or else
+     * clears those of a series with nothing left; one watched in part keeps its place.
+     */
+    private suspend fun markEpisodes(meta: MetaPreview, watched: Boolean) {
+        if (!watched) marksBefore.remove(meta.id)?.let { (before, all) ->
+            val item = item(meta.id)?.takeIf { it.state.watched == all } ?: return@let
+            putItem(item.copy(state = item.state.copy(watched = before)))
+            return
+        }
+        val full = addonClient.firstMeta(effectiveAddons(), meta.type, meta.id) ?: return
+        val item = item(meta.id)?.takeIf { it.watched == watched } ?: return // pressed again meanwhile
+        val marked = when {
+            watched -> LibraryRules.markVideosWatched(item, full, EpisodeGuide.aired(full.videos, now), true)
+            EpisodeGuide.left(full.videos, item, now) == 0 -> LibraryRules.markVideosWatched(item, full, full.videos, false)
+            else -> return
+        }
+        if (full.videos.isEmpty() || marked.state.watched == item.state.watched) return
+        if (watched) marksBefore[item.id] = item.state.watched to marked.state.watched
+        facts.learn(marked, full)
+        putItem(marked)
+    }
 
     fun markVideos(meta: MetaItem, videos: List<Video>, watched: Boolean) {
         val base = itemFor(meta.toPreview())
@@ -455,23 +494,57 @@ class ProfileSession(
 
     // ---- New episodes ----
 
+    private val newEpisodesMutex = Mutex()
+
+    /** Looks for episodes released since each show was last watched, at most every six hours unless [force]d. */
     suspend fun refreshNewEpisodes(force: Boolean) {
-        val st = _state.value
-        if (!NewEpisodes.shouldRequest(st.newEpisodesCheckedMs, now, force)) return
-        val eligible = NewEpisodes.eligible(_library.value.values)
-        if (eligible.isEmpty()) return
-        val result = mutableMapOf<String, Set<String>>()
-        for (req in NewEpisodes.requests(effectiveAddons(), eligible)) {
-            val r = addonClient.catalog(req.addon, req.type, req.catalogId, listOf(NewEpisodes.EXTRA to req.ids))
-            if (r !is AddonResult.Ok) continue
-            for (preview in r.value.metas) {
-                val item = _library.value[preview.id] ?: continue
-                val meta = addonClient.firstMeta(effectiveAddons(), preview.type, preview.id) ?: continue
-                val ids = NewEpisodes.newVideoIds(item, meta, now)
-                if (ids.isNotEmpty()) result[preview.id] = ids
+        newEpisodesMutex.withLock {
+            if (!NewEpisodes.shouldRequest(_state.value.newEpisodesAskedMs, now, force)) return
+            val found = HashMap<String, Map<String, Long>>()
+            var answered = false
+            for (req in NewEpisodes.requests(effectiveAddons(), NewEpisodes.eligible(_library.value.values))) {
+                val r = addonClient.catalog(req.addon, req.type, req.catalogId, listOf(NewEpisodes.EXTRA to req.ids))
+                if (r !is AddonResult.Ok) continue
+                answered = true
+                for (meta in r.value.metasDetailed.filterNotNull()) {
+                    val item = _library.value[meta.id] ?: continue
+                    found[meta.id] = found[meta.id].orEmpty() + NewEpisodes.newVideos(item, meta, now)
+                }
+            }
+            // Nothing asked, or no answer: keep what was found before and ask again next time.
+            if (!answered) return
+            updateState { it.copy(newEpisodeReleases = NewEpisodes.stillNew(found, _library.value, now), newEpisodesAskedMs = now) }
+        }
+    }
+
+    // ---- Upcoming episodes ----
+
+    private class Calendar(val ids: Set<String>, val addons: List<Descriptor>, val atMs: Long, val metas: Map<String, MetaItem>)
+    @Volatile private var calendar: Calendar? = null
+
+    /**
+     * Details of the shows in [series] that have an episode to come, with only those episodes; the
+     * first add-on to know a show's next episode wins. Kept for six hours, or until the shows or
+     * add-ons change. Null when no add-on could be reached.
+     */
+    suspend fun calendar(series: List<LibraryItem>): Map<String, MetaItem>? = withContext(Dispatchers.Default) {
+        val ids = series.mapTo(HashSet()) { it.id }
+        val addons = effectiveAddons()
+        val at = now
+        calendar?.takeIf { it.ids == ids && it.addons == addons && !NewEpisodes.shouldRequest(it.atMs, at, newSeriesAdded = false) }?.let { return@withContext it.metas }
+        val metas = LinkedHashMap<String, MetaItem>()
+        var failed = false
+        for (req in NewEpisodes.requests(addons, series, UpcomingEpisodes.EXTRA)) {
+            when (val r = addonClient.catalog(req.addon, req.type, req.catalogId, listOf(UpcomingEpisodes.EXTRA to req.ids))) {
+                is AddonResult.Ok -> r.value.metasDetailed.filterNotNull().filter { it.id in ids && it.id !in metas }.forEach { m ->
+                    val coming = UpcomingEpisodes.coming(m.videos, at).map { it.first }
+                    if (coming.isNotEmpty()) metas[m.id] = m.copy(videos = coming)
+                }
+                is AddonResult.Failed -> failed = true
             }
         }
-        updateState { it.copy(newEpisodes = result, newEpisodesCheckedMs = now) }
+        if (!failed) calendar = Calendar(ids, addons, at, metas)
+        if (failed && metas.isEmpty()) null else metas
     }
 
     companion object {

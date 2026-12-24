@@ -23,11 +23,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -40,7 +42,11 @@ import coil3.compose.AsyncImage
 import com.vyrk.core.addon.MetaPreview
 import com.vyrk.core.addon.Redact
 import com.vyrk.core.catalog.CatalogRules
+import com.vyrk.core.library.LibraryEntry
+import com.vyrk.core.library.LibraryFilter
+import com.vyrk.core.library.LibraryFilters
 import com.vyrk.core.library.LibraryItem
+import com.vyrk.core.library.WatchState
 import com.vyrk.tv.R
 import com.vyrk.tv.data.AccountState
 import com.vyrk.tv.data.ProfileSession
@@ -54,10 +60,12 @@ import com.vyrk.tv.ui.components.Tag
 import com.vyrk.tv.ui.components.VyrkButton
 import com.vyrk.tv.ui.components.VyrkChip
 import com.vyrk.tv.ui.components.WrapRow
+import com.vyrk.tv.ui.overlays.ChoiceMenu
 import com.vyrk.tv.ui.str
 import com.vyrk.tv.ui.theme.Dimens
 import com.vyrk.tv.ui.theme.Vyrk
 import com.vyrk.tv.ui.traceFocus
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.vyrk.tv.ui.tryRequestFocus
 
@@ -71,25 +79,54 @@ fun LibraryScreen(session: ProfileSession, onPlay: (MetaPreview, Origin?) -> Uni
     val account by session.account.collectAsState()
     val syncing by session.syncing.collectAsState()
     val scope = rememberCoroutineScope()
-    var filter by remember { mutableStateOf("all") }
+    val graph = com.vyrk.tv.ui.LocalGraph.current
+    var filter by remember { mutableStateOf(LibraryFilter()) }
     var sort by remember { mutableStateOf("recent") }
     var showHidden by remember { mutableStateOf(false) }
     val c = Vyrk.colors
-    val items = library.values.filter { it.inLibrary || (showHidden && it.id in sstate.hiddenContinueWatching) }
-        .filter { if (showHidden) it.id in sstate.hiddenContinueWatching else true }
-        .filter { when (filter) { "movie" -> it.type == "movie"; "series" -> it.type == "series"; else -> true } }
-        .let { list ->
-            when (sort) {
-                "name" -> list.sortedBy { it.name.lowercase() }
-                "unwatched" -> list.sortedWith(compareBy<LibraryItem> { it.watched }.thenByDescending { it.mtimeMs })
-                else -> list.sortedByDescending { it.state.lastWatchedMs ?: it.mtimeMs }
-            }
+    val hidden = sstate.hiddenContinueWatching
+    val all = remember(library, hidden) { library.values.filter { it.inLibrary || it.id in hidden } }
+    val shelf = remember(all, hidden, showHidden) { all.filter { if (showHidden) it.id in hidden else it.inLibrary } }
+    // The library holds no genres, years or scores: they're looked up while it's open, and kept.
+    LaunchedEffect(session, all.map { it.id to it.state.watched }) {
+        delay(300)
+        session.facts.load(all) { graph.cardFacts.load(it.toPreview(), session.effectiveAddons(), needImdb = true).imdb }
+    }
+    val titles by session.facts.titles.collectAsState()
+    val left by session.facts.left.collectAsState()
+    val looking by session.facts.loading.collectAsState()
+    val entries = remember(shelf, titles, left) { shelf.map { LibraryEntry(it, LibraryFilters.state(it, session.facts.caughtUp(it)), titles[it.id]) } }
+    val items = remember(entries, filter, sort) {
+        val list = entries.filter { LibraryFilters.matches(it, filter) }.map { it.item }
+        when (sort) {
+            "name" -> list.sortedBy { it.name.lowercase() }
+            "unwatched" -> list.sortedWith(compareBy<LibraryItem> { it.watched }.thenByDescending { it.mtimeMs })
+            else -> list.sortedByDescending { it.state.lastWatchedMs ?: it.mtimeMs }
         }
+    }
+    val stateReq = remember { FocusRequester() }
+    val menuReqs = remember { List(3) { FocusRequester() } }
+    var menu by remember { mutableStateOf<Int?>(null) }
+    var returnTo by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(returnTo, menu) { if (menu == null) returnTo?.let { withFrameNanos { }; menuReqs[it].tryRequestFocus(); returnTo = null } }
+    fun closeMenu() { returnTo = menu; menu = null }
+    // The title the remote is on can leave the grid (marked watched under In progress, or removed
+    // from the library): the one that takes its place gets the remote, or the filters if none is left.
+    var on by remember { mutableStateOf<Pair<String, Int>?>(null) }
+    val cardReq = remember { FocusRequester() }
+    val gap = remember(items) { derivedStateOf { on?.takeIf { (id, _) -> items.none { it.id == id } }?.second?.coerceAtMost(items.lastIndex) } }.value
+    val uncovered = app.overlays.isEmpty()
+    LaunchedEffect(gap, uncovered) {
+        if (gap == null || !uncovered || app.navFocused) return@LaunchedEffect
+        withFrameNanos { }
+        if (gap >= 0) cardReq.tryRequestFocus() else { on = null; stateReq.tryRequestFocus() }
+    }
+    val offGrid = Modifier.onFocusChanged { if (it.hasFocus) on = null }
     Column(Modifier.fillMaxSize().padding(horizontal = Dimens.screenMargin, vertical = 12.dp)) {
-        WrapRow {
-            VyrkChip(str(R.string.filter_all), filter == "all", { filter = "all" }, Modifier.traceFocus("library:all"))
-            VyrkChip(str(R.string.tab_movies), filter == "movie", { filter = "movie" }, Modifier.traceFocus("library:movies"))
-            VyrkChip(str(R.string.shows), filter == "series", { filter = "series" }, Modifier.traceFocus("library:shows"))
+        WrapRow(offGrid) {
+            VyrkChip(str(R.string.filter_all), filter.type == null, { filter = filter.copy(type = null) }, Modifier.traceFocus("library:all"))
+            VyrkChip(str(R.string.tab_movies), filter.type == "movie", { filter = filter.copy(type = "movie") }, Modifier.traceFocus("library:movies"))
+            VyrkChip(str(R.string.shows), filter.type == "series", { filter = filter.copy(type = "series") }, Modifier.traceFocus("library:shows"))
             Spacer(Modifier.width(16.dp))
             VyrkChip(str(R.string.sort_recent), sort == "recent", { sort = "recent" }, Modifier.traceFocus("library:sort_recent"))
             VyrkChip(str(R.string.sort_name), sort == "name", { sort = "name" }, Modifier.traceFocus("library:sort_name"))
@@ -97,6 +134,20 @@ fun LibraryScreen(session: ProfileSession, onPlay: (MetaPreview, Origin?) -> Uni
             Spacer(Modifier.width(16.dp))
             if (account is AccountState.Connected) VyrkButton(str(if (syncing) R.string.syncing else R.string.sync_now), icon = R.drawable.ic_refresh, onClick = { scope.launch { session.syncNow() } }, modifier = Modifier.traceFocus("library:sync"))
             if (sstate.hiddenContinueWatching.isNotEmpty()) VyrkButton(str(R.string.hidden_n, sstate.hiddenContinueWatching.size), onClick = { showHidden = !showHidden }, modifier = Modifier.traceFocus("library:hidden"))
+        }
+        Spacer(Modifier.height(8.dp))
+        WrapRow(offGrid) {
+            WATCH_STATES.forEachIndexed { i, (state, label) ->
+                VyrkChip(str(label), filter.state == state, { filter = filter.copy(state = state.takeIf { filter.state != it }) },
+                    (if (i == 0) Modifier.focusRequester(stateReq) else Modifier).traceFocus("library:state:${state.name.lowercase()}"))
+            }
+            Spacer(Modifier.width(16.dp))
+            VyrkChip((filter.genre ?: str(R.string.discover_genre)) + " ▾", filter.genre != null, { menu = 0 }, Modifier.focusRequester(menuReqs[0]).traceFocus("library:genre"))
+            VyrkChip((filter.years?.let { yearsLabel(it) } ?: str(R.string.year)) + " ▾", filter.years != null, { menu = 1 }, Modifier.focusRequester(menuReqs[1]).traceFocus("library:year"))
+            VyrkChip((filter.score?.let { "IMDb $it+" } ?: str(R.string.rating)) + " ▾", filter.score != null, { menu = 2 }, Modifier.focusRequester(menuReqs[2]).traceFocus("library:rating"))
+            // Clear goes once pressed, so the remote moves off it first.
+            if (filter != LibraryFilter(type = filter.type)) VyrkChip(str(R.string.clear), false,
+                { stateReq.tryRequestFocus(); filter = LibraryFilter(type = filter.type) }, Modifier.traceFocus("library:clear"))
         }
         Spacer(Modifier.height(6.dp))
         Text(
@@ -108,11 +159,16 @@ fun LibraryScreen(session: ProfileSession, onPlay: (MetaPreview, Origin?) -> Uni
         )
         Spacer(Modifier.height(12.dp))
         if (items.isEmpty()) {
-            com.vyrk.tv.ui.components.EmptyState(R.drawable.ic_library, str(if (showHidden) R.string.no_hidden else R.string.library_empty))
+            com.vyrk.tv.ui.components.EmptyState(R.drawable.ic_library, str(when {
+                shelf.isNotEmpty() -> if (looking) R.string.loading else R.string.no_filter_matches
+                showHidden -> R.string.no_hidden
+                else -> R.string.library_empty
+            }))
         } else LazyVerticalGrid(GridCells.Adaptive(132.dp), contentPadding = PaddingValues(top = 8.dp, bottom = 120.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             itemsIndexed(items, key = { _, it -> it.id }) { i, it ->
                 val m = it.toPreview()
-                Poster(m, 118.dp, posterState(it, sstate.newEpisodes[it.id].orEmpty()),
+                Poster(m, 118.dp, posterState(it, sstate.newEpisodes[it.id].orEmpty(), com.vyrk.tv.ui.browse.rememberEpisodesLeft(session, it)),
+                    modifier = (if (i == gap) Modifier.focusRequester(cardReq) else Modifier).onFocusChanged { f -> if (f.isFocused) on = it.id to i },
                     onClick = {
                         if (showHidden) { session.restoreHidden(it.id); return@Poster }
                         app.push(Overlay.Info(m, Origin("library", "grid", i, it.id), focusResume = it.isInContinueWatching))
@@ -122,7 +178,35 @@ fun LibraryScreen(session: ProfileSession, onPlay: (MetaPreview, Origin?) -> Uni
             }
         }
     }
+    menu?.let { which ->
+        val any = str(if (which == 0) R.string.anime_all_genres else R.string.any)
+        val options: List<Pair<Any?, String>> = when (which) {
+            0 -> LibraryFilters.genres(entries, filter).map { it.value to "${it.value} (${it.count})" }
+            1 -> LibraryFilters.years(entries, filter, java.time.Year.now().value).map { it.value to "${yearsLabel(it.value)} (${it.count})" }
+            else -> LibraryFilters.scores(entries, filter).map { it.value to "IMDb ${it.value}+ (${it.count})" }
+        }
+        ChoiceMenu<Any?>(
+            title = str(when (which) { 0 -> R.string.discover_genre; 1 -> R.string.year; else -> R.string.rating }),
+            values = listOf<Pair<Any?, String>>(null to any) + options,
+            selected = when (which) { 0 -> filter.genre; 1 -> filter.years; else -> filter.score },
+            trace = "library:option", note = if (looking) str(R.string.loading) else null, key = { it.toString().lowercase() }, onDismiss = ::closeMenu,
+        ) { value ->
+            filter = when (which) {
+                0 -> filter.copy(genre = value as String?)
+                1 -> filter.copy(years = value as IntRange?)
+                else -> filter.copy(score = value as Int?)
+            }
+            closeMenu()
+        }
+    }
 }
+
+private val WATCH_STATES = listOf(
+    WatchState.IN_PROGRESS to R.string.in_progress, WatchState.NOT_STARTED to R.string.not_started, WatchState.FINISHED to R.string.finished,
+)
+
+@Composable
+private fun yearsLabel(years: IntRange): String = if (years.first == years.last) "${years.first}" else str(R.string.decade_n, years.first)
 
 /**
  * Settings › Add-ons, top: Install from URL and Save to account, or the URL keyboard while typing.

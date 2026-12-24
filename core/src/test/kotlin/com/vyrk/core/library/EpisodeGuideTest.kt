@@ -65,6 +65,36 @@ class EpisodeGuideTest {
     }
 
     @Test
+    fun seasonProgressCountsAiredEpisodesAndTheOnesToCome() {
+        val p = EpisodeGuide.progress(videos, watched("tt1:1:1", "tt1:1:2", "tt1:2:2"), now)
+        assertEquals(EpisodeGuide.SeasonProgress(watched = 2, aired = 2, toCome = 0), p[1])
+        // 2:2 airs tomorrow: marked watched already or not, it is still to come.
+        assertEquals(EpisodeGuide.SeasonProgress(watched = 0, aired = 1, toCome = 1), p[2])
+        assertEquals(EpisodeGuide.SeasonProgress(watched = 0, aired = 1, toCome = 0), p[0])
+        assertEquals(EpisodeGuide.SeasonProgress(0, 2, 0), EpisodeGuide.progress(videos, null, now)[1])
+        assertEquals(EpisodeGuide.SeasonProgress(0, 1, 0), EpisodeGuide.progress(listOf(ep(1, 1, released = null)), null, now)[1])
+    }
+
+    @Test
+    fun episodesLeftStartAfterTheLastOneWatched() {
+        fun left(vararg ids: String): Int? {
+            val state = LibraryItemState(watched = watched(*ids).toString())
+            return EpisodeGuide.left(videos, LibraryItem("tt1", "S", "series", mtimeMs = now, state = state), now)
+        }
+        assertEquals(2, left("tt1:1:1")) // 1:2 and 2:1; 2:2 hasn't aired, and the special doesn't count
+        assertEquals(1, left("tt1:1:2")) // 1:1 was skipped, not left
+        assertEquals(0, left("tt1:2:1"))
+        assertNull(left("tt1:0:1"))
+        // Told from the newest episodes alone, unless the last one watched is older.
+        val state = LibraryItemState(watched = WatchedBitField.fromArray(listOf(true, true, true, false), listOf("tt1:1:1", "tt1:1:2", "tt1:2:1", "tt1:2:2")).toString())
+        val upToDate = LibraryItem("tt1", "S", "series", mtimeMs = now, state = state)
+        assertEquals(0, EpisodeGuide.left(listOf(ep(2, 1), ep(2, 2, released = now + day)), upToDate, now))
+        assertEquals(1, EpisodeGuide.left(listOf(ep(2, 1), ep(2, 2)), upToDate, now))
+        assertNull(EpisodeGuide.left(listOf(ep(2, 2)), upToDate, now))
+        assertNull(EpisodeGuide.left(videos, LibraryItem("tt1", "S", "series", mtimeMs = now, state = LibraryItemState()), now))
+    }
+
+    @Test
     fun minutesLeft() {
         assertEquals(40, LibraryRules.minutesLeft(LibraryItemState(timeOffset = 600_000, duration = 3_000_000)))
         assertNull(LibraryRules.minutesLeft(LibraryItemState(timeOffset = 2_970_000, duration = 3_000_000)))

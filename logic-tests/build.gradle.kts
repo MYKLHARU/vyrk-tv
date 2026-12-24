@@ -9,7 +9,7 @@ java { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaV
 val appLogic = tasks.register<Sync>("syncAppLogic") {
     from("../app/src/main/java") {
         include("com/vyrk/tv/player/PlayerModel.kt", "com/vyrk/tv/player/AudioEffects.kt",
-            "com/vyrk/tv/data/ProfileSession.kt", "com/vyrk/tv/data/Models.kt",
+            "com/vyrk/tv/data/ProfileSession.kt", "com/vyrk/tv/data/LibraryFacts.kt", "com/vyrk/tv/data/Models.kt",
             "com/vyrk/tv/data/AtomicFiles.kt", "com/vyrk/tv/data/Diagnostics.kt",
             "com/vyrk/tv/ui/browse/MetaCache.kt")
     }

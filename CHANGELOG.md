@@ -2,6 +2,28 @@
 
 All user-visible changes. Versions follow `vX.Y.Z` tags.
 
+## v0.1.76
+
+- **Upcoming Episodes on Home.** A new row under Continue Watching shows the next episode of each series in your library or Continue Watching, soonest first. Each card says when it airs (Today, Tomorrow, the weekday, or the date) and which episode it is. It looks up to 90 days ahead, and an episode leaves the row once it has aired.
+  - Dates come from the same calendar Stremio uses. Anime isn't shown, as in the rest of Home.
+  - The row appears only when something is coming. Hold OK on a card and choose "Hide row" to remove it.
+- **Arrange Home rows.** Choose the order of Home's rows and which ones it shows, in Settings › Profile & appearance › Home rows, or by holding OK on any title on Home. Press OK to pick a row up, Up or Down to move it and OK to put it down; Back cancels the move. The switch beside each row shows or hides it, and "Reset order" brings back VYRK's own order.
+  - Rows from a new add-on appear where they would have been without your order.
+  - **"Hide this row" now works on every Home row.** It did nothing on add-on catalogues and "Because you watched" rows. A row you tried to hide before will now be hidden; its switch brings it back.
+  - Hiding a catalogue from Home leaves it on the Movies and Series tabs.
+- **Season progress.** Each season on a series' page shows how much of it you've watched: "6 of 10 watched", with a thin line under every season you've started. Episodes that haven't aired are counted separately ("2 to come").
+  - In the Library, a series you've started says how many episodes are left, counted from the last one you watched. Its ✓ now appears only when nothing is left; before, one watched episode was enough.
+- **More Library filters.** Show only titles that are In progress, Not started or Finished, and choose a genre, a year or decade, or a lowest IMDb score. Filters combine, and each menu lists only what your library has, with how many titles that is.
+  - A series is Finished when you've watched its newest aired episode, not after its first one.
+  - Genres, years and scores come from your add-ons the first time you open the Library, and are kept on your TV for a month.
+- **Mark watched works on a whole series.** It now ticks every episode that has aired, here and in your Stremio account, instead of only flagging the series. A series you're partway through offers "Mark watched" rather than "Mark unwatched".
+  - Pressed by mistake? "Mark unwatched" puts your earlier ticks back until VYRK is restarted. After that, it clears every tick of a finished series.
+  - When a title leaves the Library page you're looking at, the remote moves to the next one.
+- **A clock in the top bar.** The time is in the corner on Home and every other page with the bar, in your TV's 12 or 24-hour format. It is right as soon as the TV wakes; so is the title page's clock, which could be a few seconds behind. If long tab names leave no room, the clock goes and Search stays.
+- **New badges now appear.** A series in your library is marked New when an episode has aired since you last watched it. VYRK misread the answer it gets about new episodes, so the badge never showed.
+  - The badge goes as soon as you watch the episode or mark it watched, here or on another device once your library syncs.
+  - VYRK looks when it starts, when you come back to it (at most every six hours) and when a series is added. If the check fails, the badges stay and it tries again.
+
 ## v0.1.75
 
 - **Home no longer opens with nothing selected.** After "Use without an account", a row that loaded at the wrong moment could leave Home with nothing selected, so OK did nothing. "Watch now" is now selected as it should be, unless you've already moved somewhere else.

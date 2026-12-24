@@ -31,6 +31,8 @@
     <string name="anime_no_matches">No matching titles in this catalogue page. Genre results depend on the tags supplied by your add-on.</string>
     <string name="any">Any</string>
     <string name="app_language">App language</string>
+    <string name="arrange">Arrange</string>
+    <string name="arrange_home_rows">Arrange Home rows</string>
     <string name="ask_each_time">Ask each time</string>
     <string name="ask_still_watching">Ask if I\'m still watching</string>
     <string name="audio">Audio</string>
@@ -110,6 +112,7 @@
     <string name="debrid_sign_in_failed">Couldn\'t connect. Try again.</string>
     <string name="debrid_signed_out">%1$s signed VYRK out. Connect again in Settings › Streams.</string>
     <string name="debrid_waiting">Waiting for you to approve on Real-Debrid…</string>
+    <string name="decade_n">%1$ds</string>
     <string name="default_player">Default player</string>
     <string name="default_player_hint">Open streams in another installed player. You can also pick one from Sources while watching.</string>
     <string name="default_profile_name">Me</string>
@@ -133,6 +136,8 @@
     <string name="encode">Encode</string>
     <string name="ends_at">Ends at %1$s</string>
     <string name="episodes">Episodes</string>
+    <string name="episodes_left">%1$d left</string>
+    <string name="episodes_to_come">%1$d to come</string>
     <string name="excl_codec">this TV can\'t decode the video format</string>
     <string name="excl_decoder">higher resolution than this TV\'s decoder</string>
     <string name="excl_dolby_vision">Dolby Vision only, which this TV can\'t decode</string>
@@ -164,6 +169,7 @@
     <string name="featured_hero_desc">Large featured titles at the top of Home</string>
     <string name="filter_all">All</string>
     <string name="finding_sources">Finding sources…</string>
+    <string name="finished">Finished</string>
     <string name="first_aired">First aired</string>
     <string name="forget">Forget</string>
     <string name="forward_10">Forward 10 seconds</string>
@@ -186,7 +192,12 @@
     <string name="hint_play_pause">Play / pause</string>
     <string name="hint_seek">Seek on the bar</string>
     <string name="home_channel_name">VYRK: For you</string>
+    <string name="home_rows">Home rows</string>
+    <string name="home_rows_desc">Choose which rows Home shows, and their order</string>
+    <string name="home_rows_hint">OK Pick up a row  ·  ▶ Show or hide it</string>
+    <string name="home_rows_moving">▲ ▼ Move  ·  OK Put down  ·  Back Cancel</string>
     <string name="in_library">In library</string>
+    <string name="in_progress">In progress</string>
     <string name="incomplete_stream_body">This stream may be incomplete. Try another stream or retry from the beginning.</string>
     <string name="incomplete_stream_title">Episode ended earlier than expected</string>
     <string name="install">Install</string>
@@ -233,6 +244,7 @@
     <string name="no_account">Not signed in. Your library is saved on this TV.</string>
     <string name="no_details">No details for this title yet.</string>
     <string name="no_episodes">No add-on returned episodes for this title.</string>
+    <string name="no_filter_matches">No titles match these filters.</string>
     <string name="no_hidden">Nothing hidden.</string>
     <string name="no_picture_trying_next">No picture from this source. Trying the next one.</string>
     <string name="no_results">No results for \"%1$s\"</string>
@@ -247,6 +259,7 @@
     <string name="not_affiliated">VYRK hosts no media and isn\'t affiliated with Stremio.</string>
     <string name="not_now">Not now</string>
     <string name="not_playable_here">Can\'t play on this TV</string>
+    <string name="not_started">Not started</string>
     <string name="nothing_played">None of the sources played. Try another source or check your connection.</string>
     <string name="off">Off</string>
     <string name="ok">OK</string>
@@ -299,6 +312,7 @@
     <string name="previews">Previews</string>
     <string name="production">Production</string>
     <string name="quick_subtitles">Subtitles on or off</string>
+    <string name="rating">Rating</string>
     <string name="rating_attribution">Rating from IMDb, via your add-ons.</string>
     <string name="ratings">Ratings</string>
     <string name="ready_when_you_are">Ready when you are</string>
@@ -315,6 +329,7 @@
     <string name="remove_from_library">Remove from library</string>
     <string name="removed_from_cw">Removed %1$s from Continue Watching</string>
     <string name="reset">Reset</string>
+    <string name="reset_order">Reset order</string>
     <string name="restore_rows">Restore %1$d rows</string>
     <string name="resume">Resume</string>
     <string name="retry">Retry</string>
@@ -327,6 +342,7 @@
     <string name="search_hint">Search movies and series</string>
     <string name="searching">Searching…</string>
     <string name="season_n">Season %1$d</string>
+    <string name="season_watched">%1$d of %2$d watched</string>
     <string name="seasons_count">%1$d seasons</string>
     <string name="see_all">See all</string>
     <string name="session_expired">Your Stremio session expired. Your data is kept. Reconnect to sync again.</string>
@@ -427,6 +443,8 @@
     <string name="time_m">%1$d min</string>
     <string name="time_m_short">%1$dm</string>
     <string name="timeline_hint">◀ ▶ Scrub · ▲ Chapters · OK Go</string>
+    <string name="today">Today</string>
+    <string name="tomorrow">Tomorrow</string>
     <string name="top10_add">Add Top 10 rows</string>
     <string name="top10_card_body">Adds the free third-party Streaming Catalogs add-on, which lists what\'s popular on each service.</string>
     <string name="top10_card_title">Top 10 on your streaming services</string>
@@ -457,6 +475,7 @@
     <string name="up_next">Up next</string>
     <string name="up_next_in">Up next: %1$s in %2$d s</string>
     <string name="up_to_date">You have the latest version.</string>
+    <string name="upcoming_episodes">Upcoming Episodes</string>
     <string name="update_failed">Update check failed: %1$s</string>
     <string name="update_install_failed">Couldn\'t install the update: %1$s</string>
     <string name="update_needs_permission">VYRK %1$s is out. To update automatically, allow VYRK to install apps: Settings › About &amp; updates › Download and install.</string>
@@ -470,4 +489,5 @@
     <string name="watched">Watched</string>
     <string name="writer">Writer</string>
     <string name="writers">Writers</string>
+    <string name="year">Year</string>
 </resources>

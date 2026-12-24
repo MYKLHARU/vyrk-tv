@@ -2,7 +2,6 @@ package com.vyrk.core.library
 
 import com.vyrk.core.addon.Descriptor
 import com.vyrk.core.addon.MetaItem
-import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * New-episode rules ported from stremio-core src/models/ctx/update_notifications.rs:
@@ -21,19 +20,19 @@ object NewEpisodes {
     fun shouldRequest(lastUpdatedMs: Long?, nowMs: Long, newSeriesAdded: Boolean): Boolean =
         newSeriesAdded || lastUpdatedMs == null || lastUpdatedMs + REQUEST_EVERY_MS <= nowMs
 
-    /** Catalogue requests to make: (descriptor, type, catalogId, comma-joined sorted IDs). */
+    /** Catalogue requests to make: (descriptor, type, catalogId, comma-joined sorted IDs), of catalogues with [extra]. */
     data class Request(val addon: Descriptor, val type: String, val catalogId: String, val ids: String)
 
-    fun requests(addons: List<Descriptor>, items: List<LibraryItem>): List<Request> {
+    fun requests(addons: List<Descriptor>, items: List<LibraryItem>, extra: String = EXTRA): List<Request> {
         val out = mutableListOf<Request>()
         for (addon in addons) {
             for (cat in addon.manifest.catalogs) {
-                if (!cat.supportsExtra(EXTRA)) continue
+                if (!cat.supportsExtra(extra)) continue
                 val prefixes = addon.manifest.idPrefixes
                 val ids = items.filter { it.type == cat.type && (prefixes == null || prefixes.any { p -> it.id.startsWith(p) }) }
                     .map { it.id }
                 if (ids.isEmpty()) continue
-                val limit = cat.extra.firstOrNull { it.name == EXTRA }?.optionsLimit?.takeIf { it > 0 } ?: ITEMS_COUNT
+                val limit = cat.extra.firstOrNull { it.name == extra }?.optionsLimit?.takeIf { it > 0 } ?: ITEMS_COUNT
                 // stremio-core sorts IDs before joining to improve add-on caching.
                 out += Request(addon, cat.type, cat.id, ids.take(minOf(limit, ITEMS_COUNT)).sorted().joinToString(","))
             }
@@ -49,14 +48,22 @@ object NewEpisodes {
         else -> null
     }
 
-    /** New video IDs for one library item given its (fresh) meta. */
-    fun newVideoIds(item: LibraryItem, meta: MetaItem, nowMs: Long): Set<String> {
-        if (!item.shouldPullNotifications) return emptySet()
-        return meta.videos.filter { v ->
-            val rel = v.released?.let { LibraryItem.parseTime(JsonPrimitive(it)) }
-            // Only items with a lastWatched are compared against releases (the None case is
-            // stremio-core's catch-all for stored notifications, not for meta videos).
-            item.state.lastWatchedMs != null && retainedRelease(item.state.lastWatchedMs, rel, nowMs) != null
-        }.map { it.id }.toSet()
+    /** One library item's new videos and their release times, given its (fresh) meta. */
+    fun newVideos(item: LibraryItem, meta: MetaItem, nowMs: Long): Map<String, Long> {
+        // Only items with a lastWatched are compared against releases (the None case is
+        // stremio-core's catch-all for stored notifications, not for meta videos).
+        val lastWatched = item.state.lastWatchedMs
+        if (!item.shouldPullNotifications || lastWatched == null) return emptyMap()
+        return meta.videos.mapNotNull { v -> retainedRelease(lastWatched, EpisodeGuide.releasedAt(v), nowMs)?.let { v.id to it } }.toMap()
     }
+
+    /**
+     * What is still new of [found] (release times by item, then video ID) with the library as it is
+     * now: a video goes once its show was watched after its release, or has left the library.
+     */
+    fun stillNew(found: Map<String, Map<String, Long>>, library: Map<String, LibraryItem>, nowMs: Long): Map<String, Map<String, Long>> =
+        found.mapNotNull { (id, videos) ->
+            val item = library[id]?.takeIf { it.shouldPullNotifications } ?: return@mapNotNull null
+            videos.filterValues { retainedRelease(item.state.lastWatchedMs, it, nowMs) != null }.takeIf { it.isNotEmpty() }?.let { id to it }
+        }.toMap()
 }
