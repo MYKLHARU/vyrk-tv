@@ -145,6 +145,7 @@ fun BrowsePage(
     val cwTitle = com.vyrk.tv.ui.str(com.vyrk.tv.R.string.continue_watching)
     cwRow.items = cwItems; cwRow.loadedOnce = true; cwRow.title = cwTitle
 
+    val upcomingRows = rememberUpcomingRows(session, hiddenCw, enabled = isHome && !model.animeOnly)
     // VYRK has its own Top 10 rows now, so the card suggesting a Top 10 add-on is gone.
     val showTop10Card = false
     val top10Rows = rememberTop10Rows(session, enabled = isHome && !model.animeOnly)
@@ -156,15 +157,26 @@ fun BrowsePage(
     }
     // The Anime tab opens with AniList's rows (its lists, then a row per genre), before your add-ons' catalogues.
     val aniList = rememberAniList(session, model, enabled = model.tab == Tab.ANIME)
+    // Arrange Home rows: where each row goes; empty until an order has been chosen.
+    val hiddenRowIds = remember(settings.hiddenRows) { settings.hiddenRows.mapTo(HashSet(), ::rowId) }
+    val homePlaces = remember(addons, hiddenRowIds, settings.homeRowOrder) {
+        if (!isHome || settings.homeRowOrder.isEmpty()) emptyMap<String, Int>()
+        else homeRowOrder(homeCatalogs(session.effectiveAddons()).map { it.key }, hiddenRowIds, settings.homeRowOrder).withIndex().associate { it.value to it.index }
+    }
     val animeEmpty = model.animeOnly && model.built && model.rows.isEmpty() && aniList.rows.isEmpty()
     val rows = buildList {
         if (isHome && cwItems.isNotEmpty()) add(cwRow)
+        addAll(upcomingRows)
         addAll(top10Rows)
         addAll(seasonalRows)
         addAll(aniList.rows)
         addAll(model.rows.take(2))
         addAll(recRows)
         addAll(model.rows.drop(2))
+    }.let { all ->
+        if (!isHome) return@let all
+        val shown = all.filter { rowId(it.key) !in hiddenRowIds }
+        if (homePlaces.isEmpty()) shown else shown.sortedBy { homePlaces[rowId(it.key)] ?: Int.MAX_VALUE }
     }
 
     // Hero: featured titles. Movies, Series and the other pages feature the first catalogue with

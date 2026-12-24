@@ -1,15 +1,10 @@
 package com.vyrk.tv.ui.screens
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,7 +23,7 @@ import com.vyrk.tv.ui.LocalGraph
 import com.vyrk.tv.ui.Overlay
 import com.vyrk.tv.ui.browse.*
 import com.vyrk.tv.ui.components.VyrkButton
-import com.vyrk.tv.ui.overlays.OverlayWindow
+import com.vyrk.tv.ui.overlays.ChoiceMenu
 import com.vyrk.tv.ui.str
 import com.vyrk.tv.ui.theme.Dimens
 import com.vyrk.tv.ui.theme.Vyrk
@@ -121,30 +116,13 @@ fun DiscoveryScreen(session: ProfileSession) {
         }
         val selected = when (which) { 0 -> type; 1 -> ref?.key; else -> genre }
         val title = str(when (which) { 0 -> R.string.discover_type; 1 -> R.string.discover_catalog; else -> R.string.discover_genre })
-        OverlayWindow(onDismiss = ::closeMenu) {
-            val first = remember { FocusRequester() }
-            val start = values.indexOfFirst { it.first == selected }.coerceAtLeast(0)
-            val list = rememberLazyListState(start)
-            LaunchedEffect(Unit) { withFrameNanos { }; first.tryRequestFocus() }
-            Box(Modifier.fillMaxSize().background(c.scrim), contentAlignment = Alignment.Center) {
-                Column(Modifier.width(520.dp).heightIn(max = 420.dp).background(c.panel, RoundedCornerShape(22.dp)).padding(24.dp)) {
-                    Text(title, style = Vyrk.type.headlineS, color = c.text)
-                    Spacer(Modifier.height(12.dp))
-                    LazyColumn(state = list, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        itemsIndexed(values) { index, (value, label) ->
-                            VyrkButton((if (value == selected) "✓ " else "") + label, onClick = {
-                                when (which) {
-                                    0 -> if (type != value) { type = value!!; catalogKey = null; selectedGenre = null }
-                                    1 -> if (ref?.key != value) { catalogKey = value; selectedGenre = null }
-                                    else -> selectedGenre = value
-                                }
-                                closeMenu()
-                            }, modifier = Modifier.fillMaxWidth().then(if (index == start) Modifier.focusRequester(first) else Modifier)
-                                .traceFocus("discover:option:$which#$index"))
-                        }
-                    }
-                }
+        ChoiceMenu(title, values, selected, "discover:option:$which", onDismiss = ::closeMenu) { value ->
+            when (which) {
+                0 -> if (type != value) { type = value!!; catalogKey = null; selectedGenre = null }
+                1 -> if (ref?.key != value) { catalogKey = value; selectedGenre = null }
+                else -> selectedGenre = value
             }
+            closeMenu()
         }
     }
 }

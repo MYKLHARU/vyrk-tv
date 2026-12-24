@@ -83,13 +83,16 @@ import com.vyrk.tv.ui.components.shimmer
 import com.vyrk.tv.ui.tryRequestFocus
 
 /** What a poster shows from the live library. */
-data class PosterState(val progress: Float, val watched: Boolean, val isNew: Boolean)
+data class PosterState(val progress: Float, val watched: Boolean, val isNew: Boolean, /** Episodes left to watch; 0 or less shows nothing. */ val left: Int = 0)
 
-fun posterState(item: LibraryItem?, newIds: Set<String>): PosterState =
+fun posterState(item: LibraryItem?, newIds: Set<String>, left: Int = 0): PosterState =
     PosterState(
         progress = if (item?.isInContinueWatching == true) item.progress else 0f,
-        watched = item?.watched == true,
+        // Stremio counts a series as watched from its first episode; with some left, it isn't yet.
+        // An episode can be New before the saved episode list, which [left] counts, has it.
+        watched = item?.watched == true && left == 0 && newIds.isEmpty(),
         isNew = newIds.isNotEmpty(),
+        left = left,
     )
 
 class PosterCallbacks(
@@ -113,6 +116,8 @@ fun Poster(
     expand: Boolean = false,
     /** Shown on the expanded card: where you are ("S2 E5 · 12m left"), else year and rating. */
     detail: String? = null,
+    /** Upcoming Episodes: the day the next episode airs and its number, in the card's corner. */
+    airs: Airs? = null,
 ) {
     val c = Vyrk.colors
     val height = width * 1.5f
@@ -124,11 +129,15 @@ fun Poster(
     val spoken = spokenFacts(facts)
     val pct = (state.progress * 100).toInt()
     val newLabel = str(R.string.badge_new)
+    val leftLabel = if (state.left > 0) str(R.string.episodes_left, state.left) else null
+    val day = airs?.let { airDay(it.atMs) }
     val desc = buildString {
         append(meta.name); if (spoken.isNotEmpty()) append(", ").append(spoken)
         if (pct > 0) append(", ").append(pct).append("%")
         if (state.watched) append(", ✓")
         if (state.isNew) append(", ").append(newLabel)
+        if (leftLabel != null) append(", ").append(leftLabel)
+        if (airs != null) append(", ").append(day).append(", ").append(airs.code)
     }
     val coords = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
     Surface(
@@ -191,12 +200,22 @@ fun Poster(
                 com.vyrk.tv.ui.theme.motionSpec(com.vyrk.tv.ui.theme.Motion.STANDARD), label = "poster-expand")
             if (show > 0f) ExpandedArt(meta, height * (16f / 9f), height, detail, facts, Modifier.fillMaxSize().graphicsLayer { alpha = show })
         }
-        if (state.isNew) {
-            Box(Modifier.align(Alignment.TopStart).padding(6.dp).background(c.accent, RoundedCornerShape(5.dp)).padding(horizontal = 6.dp, vertical = 2.dp)) {
-                Text(newLabel, style = Vyrk.type.labelS, color = c.onAccent)
+        if (airs != null && day != null) {
+            // The expanded card says it in its detail line, and has the title in this corner.
+            if (!wide) Column(Modifier.align(Alignment.TopStart).padding(6.dp).background(c.accent, RoundedCornerShape(5.dp)).padding(horizontal = 6.dp, vertical = 3.dp)) {
+                Text(day, style = Vyrk.type.labelM, color = c.onAccent, maxLines = 1)
+                Text(airs.code, style = Vyrk.type.labelS, color = c.onAccent, maxLines = 1)
+            }
+        } else if (state.isNew || leftLabel != null) {
+            Column(Modifier.align(Alignment.TopStart).padding(6.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                if (state.isNew) Text(newLabel, style = Vyrk.type.labelS, color = c.onAccent,
+                    modifier = Modifier.background(c.accent, RoundedCornerShape(5.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
+                if (leftLabel != null) Text(leftLabel, style = Vyrk.type.labelS, color = c.text, maxLines = 1,
+                    modifier = Modifier.background(c.shade.copy(alpha = 0.82f), RoundedCornerShape(5.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
             }
         }
-        CardCorner(state.watched, facts.certificate, scale, tickSize = 18.dp)
+        // No room for the certificate beside the air date.
+        CardCorner(state.watched, facts.certificate.takeIf { airs == null || wide }, scale, tickSize = 18.dp)
         if (state.progress > 0f) {
             // Slim blue bar inset from the edges, on a soft shade so it reads on bright posters.
             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(28.dp).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f)))))
@@ -374,6 +393,7 @@ fun BrowseRow(
                             else -> Modifier
                         }
                         val top10 = row.kind == RowKind.TOP10
+                        val airs = row.airs[meta.id]
                         if (landscape) ContinueCard(
                             meta = meta,
                             item = library[meta.id],
@@ -400,7 +420,12 @@ fun BrowseRow(
                                 onPlayPause = { callbacks.onPlayPause(meta, i) },
                                 traceLabel = "poster:${row.key}#$i",
                                 expand = expandCards,
-                                detail = if (expandCards) continueLabel(library[meta.id]?.takeIf { it.isInContinueWatching }) else null,
+                                detail = when {
+                                    !expandCards -> null
+                                    airs != null -> airsLabel(airs)
+                                    else -> continueLabel(library[meta.id]?.takeIf { it.isInContinueWatching })
+                                },
+                                airs = airs,
                             )
                         }
                     }

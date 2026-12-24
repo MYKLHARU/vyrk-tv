@@ -153,6 +153,12 @@ data class LibraryItemState(
     val watched: String? = null,
     val noNotif: Boolean = false,
 ) {
+    /** The furthest episode marked watched, which [watched] names (its anchor), or null when none is. */
+    val lastWatchedEpisode: String? by lazy {
+        watched?.let { w -> runCatching { WatchedField.parse(w) }.getOrNull() }?.takeIf { it.bitfield.lastIndexOf(true) != null }?.anchorVideo
+    }
+    val anyEpisodeWatched: Boolean get() = lastWatchedEpisode != null
+
     /** stremio-core `watched_bitfield`: videos sorted by season, episode, then release time. */
     fun watchedBitField(videos: List<Video>): WatchedBitField {
         val ids = sortedVideoIds(videos)

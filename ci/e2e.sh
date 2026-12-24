@@ -606,6 +606,217 @@ else fail "next episode started at ${NEXT_START##* } ms"; fi
 shot full-stream-next-episode
 back_from_player
 
+# Upcoming Episodes: that show is in Continue Watching and has an episode tomorrow, so Home shows it
+# in the row below; holding OK › Hide row takes the row away.
+to_home_tab() {
+  for _ in $(seq 1 10); do [[ "$(focus_now)" =~ ^(tab|nav): ]] && break; key KEYCODE_DPAD_UP 1 "up to the tabs"; done
+  for _ in $(seq 1 8); do [[ "$(focus_now)" == tab:home ]] && return 0; key KEYCODE_DPAD_LEFT 1.1 "to the Home tab"; done
+  expect '^tab:home$' "the Home tab"
+}
+to_home_tab
+sleep 3
+for _ in 1 2 3 4; do [[ "$(focus_now)" == poster:cw#* ]] && break; key KEYCODE_DPAD_DOWN 1.5 "to Continue Watching"; done
+expect '^poster:cw#' "Continue Watching comes before Upcoming Episodes"
+key KEYCODE_DPAD_DOWN 2 "to Upcoming Episodes"
+if focus_matches '^poster:upcoming#0$' 10; then
+  log "ok: Upcoming Episodes is the row under Continue Watching"
+  shot upcoming-episodes
+  adbs uiautomator dump /sdcard/upcoming.xml >/dev/null
+  adb_run pull /sdcard/upcoming.xml "$OUT/upcoming.xml" >/dev/null || true
+  if grep -q 'content-desc="VYRK Playback Fixture[^"]*, Tomorrow, S1 E3"' "$OUT/upcoming.xml"; then log "ok: its card says the next episode airs tomorrow"
+  else fail "the upcoming card doesn't say Tomorrow, S1 E3"; fi
+  longpress KEYCODE_DPAD_CENTER 2
+  if until_focus KEYCODE_DPAD_DOWN '^menu:hide_row$' 8; then
+    key KEYCODE_DPAD_CENTER 2.5 "hide Upcoming Episodes"
+    shot upcoming-hidden
+    adbs uiautomator dump /sdcard/upcoming.xml >/dev/null
+    adb_run pull /sdcard/upcoming.xml "$OUT/upcoming-hidden.xml" >/dev/null || true
+    if grep -q 'Upcoming Episodes' "$OUT/upcoming-hidden.xml"; then fail "Hide row left Upcoming Episodes on Home"
+    else log "ok: Hide row removes Upcoming Episodes (focus: $(focus_now))"; fi
+  fi
+else fail "no Upcoming Episodes row under Continue Watching (focus: $(focus_now))"; fi
+
+# NEW badges: adding a second show to the library looks for new episodes at once, and by then the
+# first has one that aired after it was added. Marking the show watched takes its badge away.
+add_show() {
+  adbs am start -a android.intent.action.VIEW -d "'vyrk://open?type=series&id=$1'" "$PKG" >/dev/null
+  sleep 4
+  wait_focus '^info:play$' 15
+  until_focus KEYCODE_DPAD_RIGHT '^info:library$' 5 && key KEYCODE_DPAD_CENTER 2 "add $1 to the library"
+  key KEYCODE_BACK 1.5 "close $1"
+}
+new_badges() {  # $1 name for the dump: how many of the two fixture shows are marked New
+  adbs uiautomator dump /sdcard/badges.xml >/dev/null
+  adb_run pull /sdcard/badges.xml "$OUT/$1.xml" >/dev/null || true
+  { grep -o 'content-desc="VYRK New Episode Fixture[^"]*, New"' "$OUT/$1.xml" || true; } | wc -l | tr -d ' '
+}
+add_show vyrk-new
+sleep 8
+add_show vyrk-new-2
+for _ in $(seq 1 10); do [[ "$(focus_now)" =~ ^(tab|nav): ]] && break; key KEYCODE_DPAD_UP 1 "up to the tabs"; done
+if until_focus KEYCODE_DPAD_RIGHT '^tab:library$' 8 && until_focus KEYCODE_DPAD_DOWN '^library#' 5; then
+  # The latest added is first, so the first added is the second card.
+  for _ in 1 2 3; do [[ "$(focus_now)" == 'library#1' ]] && break; key KEYCODE_DPAD_RIGHT 1 "to the show added first"; done
+  shot new-episode-badge
+  N=$(new_badges new-badge)
+  if [[ "$N" == 1 ]]; then log "ok: only the show with an episode since it was added is marked New"
+  else fail "expected one show marked New in the Library, found $N"; fi
+  expect '^library#1$' "the show with a new episode"
+  longpress KEYCODE_DPAD_CENTER 2
+  if until_focus KEYCODE_DPAD_DOWN '^menu:watched$' 8; then
+    key KEYCODE_DPAD_CENTER 2 "mark watched"
+    N=$(new_badges new-badge-watched)
+    if [[ "$N" == 0 ]]; then log "ok: the New badge goes once the show is watched"
+    else fail "the New badge stayed after the show was marked watched"; fi
+  fi
+fi
+
+# Arrange Home rows: move Continue Watching down past the first catalogue, see Home follow, then put
+# the order back.
+open_home_rows() {
+  to_home_tab
+  until_focus KEYCODE_DPAD_RIGHT '^nav:settings$' 8 || return 1
+  key KEYCODE_DPAD_CENTER 2 "open settings"
+  wait_focus '^settings:profile$' 6
+  key KEYCODE_DPAD_RIGHT 1.2 "into Profile & appearance"
+  until_focus KEYCODE_DPAD_DOWN '^set:home_rows$' 16 || return 1
+  key KEYCODE_DPAD_CENTER 2 "Arrange"
+  expect '^homerow:0$' "Arrange Home rows opens on the first row"
+}
+close_home_rows() {
+  key KEYCODE_BACK 1.5 "close Arrange Home rows"
+  expect '^set:home_rows$' "closing it returns to its setting"
+  key KEYCODE_BACK 1.5 "leave settings"
+  to_home_tab
+}
+if open_home_rows; then
+  shot arrange-home-rows
+  key KEYCODE_DPAD_CENTER 1 "pick up Continue Watching"
+  key KEYCODE_DPAD_DOWN 1 "move it down"
+  key KEYCODE_BACK 1.2 "cancel the move"
+  expect '^homerow:0$' "Back puts the row back and stays on it"
+  key KEYCODE_DPAD_CENTER 1 "pick it up again"
+  for _ in 1 2 3 4 5 6; do key KEYCODE_DPAD_DOWN 0.8 "move it down"; done
+  expect '^homerow:6$' "the row moves with the remote"
+  shot arrange-home-rows-moving
+  key KEYCODE_DPAD_CENTER 1 "put it down"
+  close_home_rows
+  for _ in 1 2 3; do [[ "$(focus_now)" == poster:* ]] && break; key KEYCODE_DPAD_DOWN 1.5 "to Home's first row"; done
+  FIRST=$(focus_now)
+  if [[ "$FIRST" == poster:* && "$FIRST" != poster:cw#* ]]; then log "ok: Home follows the new order (first row: $FIRST)"
+  else fail "Continue Watching is still Home's first row (focus: $FIRST)"; fi
+  shot home-rearranged
+  until_focus KEYCODE_DPAD_DOWN '^poster:cw#' 8 && log "ok: Continue Watching is further down"
+  if open_home_rows; then
+    until_focus KEYCODE_DPAD_UP '^homerows:reset$' 3 && key KEYCODE_DPAD_CENTER 1.2 "reset the order"
+    close_home_rows
+    key KEYCODE_DPAD_DOWN 2 "back into Home"
+    for _ in 1 2 3; do [[ "$(focus_now)" == poster:cw#* ]] && break; key KEYCODE_DPAD_DOWN 1.5 "to Continue Watching"; done
+    key KEYCODE_DPAD_UP 1.5 "above Continue Watching"
+    expect '^hero:watch$' "Reset order puts Continue Watching first again"
+  fi
+fi
+to_home_tab
+
+# Season progress: a show with two aired episodes and one tomorrow. Marking the first watched shows on
+# its season at once, and its Library poster says one is left.
+on_screen() {  # $1 name for the dump, $2 pattern
+  adbs uiautomator dump /sdcard/screen.xml >/dev/null
+  adb_run pull /sdcard/screen.xml "$OUT/$1.xml" >/dev/null || true
+  grep -q "$2" "$OUT/$1.xml"
+}
+add_show vyrk-season
+adbs am start -a android.intent.action.VIEW -d "'vyrk://open?type=series&id=vyrk-season'" "$PKG" >/dev/null
+sleep 4
+wait_focus '^info:play$' 15
+key KEYCODE_DPAD_DOWN 1.4 "to the tabs"
+key KEYCODE_DPAD_DOWN 1.4 "into the seasons"
+expect '^season:1$' "the season's tab"
+if on_screen season-start '0 of 2 watched' && grep -q '1 to come' "$OUT/season-start.xml"; then log "ok: the season says 0 of 2 watched, 1 to come"
+else fail "the season doesn't say 0 of 2 watched, 1 to come"; fi
+key KEYCODE_DPAD_DOWN 1.4 "to its first episode"
+expect '^episode:vyrk-season:1:1$' "the first episode"
+longpress KEYCODE_DPAD_CENTER 1.5
+key KEYCODE_DPAD_DOWN 1.2 "to the episode's actions"
+for _ in 1 2; do [[ "$(focus_now)" == episode:mark ]] && break; key KEYCODE_DPAD_LEFT 1 "to Mark watched"; done
+expect '^episode:mark$' "Mark watched"
+key KEYCODE_DPAD_CENTER 2 "mark episode 1 watched"
+shot season-progress
+if on_screen season-one-watched '1 of 2 watched'; then log "ok: the season says 1 of 2 watched"
+else fail "the season doesn't say 1 of 2 watched"; fi
+for _ in 1 2 3; do [[ "$(focus_now)" =~ ^(info|season|episode): ]] || break; key KEYCODE_BACK 1.5 "close the title page"; done
+to_home_tab
+if until_focus KEYCODE_DPAD_RIGHT '^tab:library$' 8; then
+  sleep 4
+  shot library-episodes-left
+  if on_screen library-episodes-left 'content-desc="VYRK Season Fixture[^"]*, 1 left"'; then log "ok: its Library poster says 1 left"
+  else fail "its Library poster doesn't say 1 left"; fi
+  if grep -q '✓, New' "$OUT/library-episodes-left.xml"; then fail "a show is marked New and watched at once"
+  else log "ok: no show is marked both New and watched"; fi
+
+  # Library filters: the show just started is the only one in progress; its genre is offered; Clear
+  # brings the others back.
+  SEASON='content-desc="VYRK Season Fixture'; OTHER='content-desc="VYRK New Episode Fixture'
+  only_season() { on_screen "$1" "$SEASON" && ! grep -q "$OTHER" "$OUT/$1.xml"; }
+  key KEYCODE_DPAD_DOWN 1.2 "to the first filters"
+  key KEYCODE_DPAD_DOWN 1.2 "to the second filters"
+  for _ in $(seq 1 7); do [[ "$(focus_now)" == library:state:in_progress ]] && break; key KEYCODE_DPAD_LEFT 1 "to In progress"; done
+  expect '^library:state:in_progress$' "the In progress filter"
+  key KEYCODE_DPAD_CENTER 3 "only what is in progress"
+  shot library-in-progress
+  if only_season library-in-progress; then log "ok: In progress leaves only the started show"
+  else fail "In progress doesn't leave only the started show"; fi
+  if until_focus KEYCODE_DPAD_RIGHT '^library:genre$' 5; then
+    key KEYCODE_DPAD_CENTER 2 "open the genres"
+    expect '^library:option#0$' "the genre menu opens on All genres"
+    key KEYCODE_DPAD_DOWN 1 "to the first genre"
+    if on_screen library-genres 'A VYRK Genre (1)'; then log "ok: the genre menu counts the titles"
+    else fail "the genre menu doesn't offer A VYRK Genre (1)"; fi
+    shot library-genres
+    key KEYCODE_DPAD_CENTER 2 "pick it"
+    expect '^library:genre$' "focus returns to the Genre filter"
+    if only_season library-genre && grep -q 'A VYRK Genre' "$OUT/library-genre.xml"; then log "ok: the genre filter shows its choice and its title"
+    else fail "the genre filter lost its choice or its title"; fi
+  fi
+  if until_focus KEYCODE_DPAD_RIGHT '^library:clear$' 5; then
+    key KEYCODE_DPAD_CENTER 2 "clear the filters"
+    expect '^library:state:in_progress$' "Clear hands focus to the first filter"
+    if on_screen library-cleared "$OTHER" && grep -q "$SEASON" "$OUT/library-cleared.xml"; then log "ok: Clear brings every title back"
+    else fail "Clear didn't bring every title back"; fi
+  fi
+
+  # Mark watched on a show watched in part ticks its other aired episode, so it leaves In progress
+  # for Finished; the remote moves to a neighbour, or to the filters when no title is left.
+  if [[ "$(focus_now)" == library:state:in_progress ]]; then
+    key KEYCODE_DPAD_CENTER 2 "only what is in progress"
+    if until_focus KEYCODE_DPAD_DOWN '^library#0$' 3; then
+      longpress KEYCODE_DPAD_CENTER 2
+      if on_screen library-menu '"Mark watched"'; then log "ok: a show watched in part offers Mark watched"
+      else fail "a show watched in part doesn't offer Mark watched"; fi
+      until_focus KEYCODE_DPAD_DOWN '^menu:watched$' 8 && key KEYCODE_DPAD_CENTER 5 "mark the show watched"
+      expect '^library(#|:)' "the remote stays in the Library once the show has left the filter"
+      for _ in 1 2 3; do [[ "$(focus_now)" == library:* ]] && break; key KEYCODE_DPAD_UP 1 "up to the filters"; done
+      for _ in $(seq 1 7); do [[ "$(focus_now)" == library:state:in_progress ]] && break; key KEYCODE_DPAD_LEFT 1 "to In progress"; done
+      if until_focus KEYCODE_DPAD_RIGHT '^library:state:finished$' 3; then
+        key KEYCODE_DPAD_CENTER 3 "only what is finished"
+        shot library-finished
+        if on_screen library-finished "$SEASON[^\"]*✓" && ! grep -q "$SEASON[^\"]* left" "$OUT/library-finished.xml"; then log "ok: Mark watched moves the show to Finished"
+        else fail "the show marked watched isn't under Finished with a tick"; fi
+      fi
+    fi
+  fi
+fi
+to_home_tab
+
+# The clock in the top bar: the device's own time, give or take the minute the dump takes.
+BEFORE=$(adbs date +%M)
+if on_screen home-clock 'text="VYRK\|text="Home"\|content-desc="Home"'; then
+  AFTER=$(adbs date +%M)
+  if grep -Eq "text=\"[0-9]{1,2}:($BEFORE|$AFTER)[^0-9\"]*\"" "$OUT/home-clock.xml"; then log "ok: Home's top bar shows the time"
+  else fail "Home's top bar doesn't show the time (:$BEFORE or :$AFTER)"; fi
+else fail "Home's top bar couldn't be read"; fi
+shot home-clock
+
 # Ordinary info page, using AIO's real MAL/relation/canonical-parent response shape.
 adbs am start -a android.intent.action.VIEW -d "'vyrk://open?type=series&id=mal:62516'" "$PKG" >/dev/null
 sleep 11

@@ -32,6 +32,8 @@ class RowState(val key: String, val kind: RowKind, val ref: CatalogRef?, initial
     var error by mutableStateOf<String?>(null)
     var hasMore by mutableStateOf(true)
     var loadedOnce by mutableStateOf(false)
+    /** Upcoming Episodes: what each title's card says about its next episode, by title ID. */
+    var airs by mutableStateOf<Map<String, Airs>>(emptyMap())
     internal var job: Job? = null
 
     /** The row's titles that have artwork to feature. */
@@ -51,7 +53,7 @@ class RowStore {
     private val rows = HashMap<String, RowState>()
     fun row(ref: CatalogRef, kind: RowKind, animeOnly: Boolean = false, browseType: String? = null, genre: String? = null, noAnime: Boolean = false): RowState {
         // Home's rows drop anime titles, so they are not shared with the other tabs' rows.
-        val key = ref.key + kind + (if (animeOnly) ":anime:$browseType:$genre" else "") + (if (noAnime) ":noanime" else "")
+        val key = ref.key + kind + (if (animeOnly) ":anime:$browseType:$genre" else "") + (if (noAnime) NO_ANIME else "")
         rows[key]?.takeIf { it.ref?.addon?.transportUrl == ref.addon.transportUrl }?.let { return it }
         val title = if (kind == RowKind.TOP10) CatalogRules.top10Title(ref) ?: CatalogRules.rowTitle(ref) else CatalogRules.rowTitle(ref)
         return RowState(key, kind, ref, title, animeOnly, browseType, genre, noAnime).also { rows[key] = it }
@@ -119,15 +121,15 @@ class BrowseModel(
             // The regular Home never shows anime: no anime catalogues, and anime titles are dropped
             // from the rest. (In anime mode Home is anime only, filtered above.)
             // Home's Top 10 rows are VYRK's own (Top10.kt); streaming-service catalogues are ordinary rows.
-            Tab.HOME -> top.filter { animeOnly || !CatalogRules.isAnimeCatalog(it) }.map { it to RowKind.CATALOG } +
-                rest.filter { it.catalog.type != "tv" && it.catalog.type != "channel" && (animeOnly || !CatalogRules.isAnimeCatalog(it)) }.map { it to RowKind.CATALOG }
+            Tab.HOME -> (if (animeOnly) top + rest.filter { it.catalog.type != "tv" && it.catalog.type != "channel" } else homeCatalogs(addons)).map { it to RowKind.CATALOG }
             Tab.MOVIES -> (top + rest).filter { it.catalog.type == "movie" || animeOnly && it.catalog.type == "anime" }.map { it to RowKind.CATALOG }
             Tab.SERIES -> (top + rest).filter { it.catalog.type == "series" || animeOnly && it.catalog.type == "anime" }.map { it to RowKind.CATALOG }
             Tab.ANIME -> (top + rest).filter { CatalogRules.isAnimeCatalog(it) }.map { it to RowKind.CATALOG }
             Tab.LIVE -> rest.filter { it.catalog.type == "tv" || it.catalog.type == "channel" }.map { it to RowKind.CATALOG }
             else -> emptyList()
         }
-        val visible = catalogs.filter { it.first.key !in hiddenRows }
+        val hidden = if (tab == Tab.HOME) hiddenRows.mapTo(HashSet(), ::rowId) else hiddenRows
+        val visible = catalogs.filter { it.first.key !in hidden }
         val sig = visible.joinToString("|") { it.first.key + it.second } + "#" + addons.joinToString { it.transportUrl.hashCode().toString() }
         if (sig == signature) { built = true; return }
         signature = sig

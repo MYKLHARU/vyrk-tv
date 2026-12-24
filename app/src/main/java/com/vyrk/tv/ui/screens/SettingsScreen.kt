@@ -440,7 +440,10 @@ private fun GroupContent(session: ProfileSession, group: Group) {
                 Toggle(str(R.string.expanding_cards), s.expandCards, "set:expand_cards", str(R.string.expanding_cards_desc), R.drawable.ic_image) { v -> upd { it.copy(expandCards = v) } }
                 Toggle(str(R.string.reduce_motion), s.reduceMotion, "set:reduce_motion", str(R.string.reduce_motion_desc), R.drawable.ic_motion) { v -> upd { it.copy(reduceMotion = v) } }
                 Toggle(str(R.string.blur_unwatched), s.blurUnwatched, "set:blur", str(R.string.blur_unwatched_desc), R.drawable.ic_blur) { v -> upd { it.copy(blurUnwatched = v) } }
-                Setting(str(R.string.hidden_rows), str(R.string.hidden_rows_desc), R.drawable.ic_rows) {
+                Setting(str(R.string.home_rows), str(R.string.home_rows_desc), R.drawable.ic_rows) {
+                    VyrkButton(str(R.string.arrange), onClick = { app.push(Overlay.HomeRows()) }, style = ButtonStyle.OUTLINE, height = 32.dp, shape = Dimens.pillShape, modifier = Modifier.traceFocus("set:home_rows"))
+                }
+                Setting(str(R.string.hidden_rows), str(R.string.hidden_rows_desc), R.drawable.ic_eye_off) {
                     if (s.hiddenRows.isNotEmpty()) VyrkButton(str(R.string.restore_rows, s.hiddenRows.size), onClick = { upd { it.copy(hiddenRows = emptySet()) } }, style = ButtonStyle.OUTLINE, height = 32.dp, shape = Dimens.pillShape, modifier = Modifier.traceFocus("set:restore_rows"))
                     else Text(str(R.string.none_hidden), style = Vyrk.type.labelL, color = Vyrk.colors.textMuted)
                 }

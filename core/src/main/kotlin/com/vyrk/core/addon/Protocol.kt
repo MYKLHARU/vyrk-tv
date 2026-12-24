@@ -318,8 +318,12 @@ data class Subtitle(
     val lang: String = "",
 )
 
+/**
+ * [metasDetailed] answers a request for given titles' videos (`calendarVideosIds`, `lastVideosIds`);
+ * Cinemeta puts null there for an ID it doesn't know.
+ */
 @Serializable
-data class CatalogResponse(val metas: List<MetaPreview> = emptyList())
+data class CatalogResponse(val metas: List<MetaPreview> = emptyList(), val metasDetailed: List<MetaItem?> = emptyList())
 
 @Serializable
 data class MetaResponse(val meta: MetaItem? = null)
