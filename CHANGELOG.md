@@ -2,6 +2,10 @@
 
 All user-visible changes. Versions follow `vX.Y.Z` tags.
 
+## Unreleased
+
+- In Cinema on Android TV, Up and Down move between rows faster. The card and synopsis now expand and close together so the next row slides into place without a sudden jump.
+
 ## v0.1.78
 
 - **New Cinema rows on Android TV.** Press Left or Right to slide posters past a fixed white frame. The selected title expands into a wide card with its details and synopsis underneath. Press Up or Down to switch rows. Each row remembers where you were.

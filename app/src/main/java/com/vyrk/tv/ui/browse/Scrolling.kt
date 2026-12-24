@@ -1,7 +1,17 @@
 package com.vyrk.tv.ui.browse
 
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.LayoutCoordinates
+import com.vyrk.tv.ui.theme.LocalReduceMotion
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
@@ -54,4 +64,56 @@ class PageSpec(private val flags: PageFocusFlags) : BringIntoViewSpec {
         val target = flags.posterTarget.get()
         return offset - target
     }
+}
+
+internal const val ROW_CHANGE_MS = 165
+
+/** The gap below the previous row closes as the new card expands. Measure the
+ * remaining distance in the viewport each frame so that change is counted once. */
+@OptIn(ExperimentalFoundationApi::class)
+internal class CinemaScrollSpec(
+    private val base: BringIntoViewSpec,
+    private val list: LazyListState,
+    reduceMotion: Boolean,
+) : BringIntoViewSpec {
+    val motion: FiniteAnimationSpec<Float> = if (reduceMotion) snap() else tween(ROW_CHANGE_MS)
+    var viewport: LayoutCoordinates? = null
+    private var moving = false
+
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
+        if (moving) 0f else base.calculateScrollDistance(offset, size, containerSize)
+
+    suspend fun reveal(card: LayoutCoordinates) {
+        val view = viewport ?: return
+        fun distance(): Float = base.calculateScrollDistance(
+            view.localPositionOf(card, Offset.Zero).y, card.size.height.toFloat(), view.size.height.toFloat()
+        )
+        list.scroll {
+            // A fast reversal or a tab switch can detach either node while we
+            // wait for the previous scroll to yield.
+            if (!view.isAttached || !card.isAttached) return@scroll
+            val start = distance()
+            if (kotlin.math.abs(start) < 1f) return@scroll
+            moving = true
+            try {
+                animate(0f, 1f, animationSpec = motion) { progress, _ ->
+                    if (view.isAttached && card.isAttached) {
+                        scrollBy(cinemaScrollStep(start, distance(), progress))
+                    }
+                }
+            } finally {
+                moving = false
+            }
+        }
+    }
+}
+
+internal fun cinemaScrollStep(start: Float, remaining: Float, progress: Float) =
+    remaining - start * (1f - progress)
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun rememberCinemaScrollSpec(base: BringIntoViewSpec, list: LazyListState): CinemaScrollSpec {
+    val reduceMotion = LocalReduceMotion.current
+    return remember(base, list, reduceMotion) { CinemaScrollSpec(base, list, reduceMotion) }
 }

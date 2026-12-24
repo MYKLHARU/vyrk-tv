@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
@@ -439,7 +440,8 @@ fun BrowsePage(
 
         // The expanded card shows the focused title's artwork as the header has it.
         val focusArt = settledPoster?.let { FocusArt(it.type, it.id, headerArt) }
-        CompositionLocalProvider(LocalBringIntoViewSpec provides pageSpec, LocalFocusArt provides focusArt) {
+        val verticalSpec = if (cinema) rememberCinemaScrollSpec(pageSpec, listState) else null
+        CompositionLocalProvider(LocalBringIntoViewSpec provides (verticalSpec ?: pageSpec), LocalFocusArt provides focusArt) {
             // Only Classic clips below a header and blends the left edge behind the rune
             // pillar. Avoid allocating and compositing a screen-sized texture for Cinema.
             val mask = if (cinema) Modifier else Modifier
@@ -450,7 +452,9 @@ fun BrowsePage(
                 }
             LazyColumn(
                 state = listState,
-                modifier = Modifier.fillMaxSize().clipToBounds().then(mask),
+                modifier = Modifier.fillMaxSize().clipToBounds().then(
+                    if (verticalSpec != null) Modifier.onPlaced { verticalSpec.viewport = it } else mask
+                ),
                 contentPadding = PaddingValues(bottom = if (cinema) maxHeight * 0.53f else 200.dp),
                 verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Dimens.rowGap),
             ) {
