@@ -4,6 +4,8 @@ All user-visible changes. Versions follow `vX.Y.Z` tags.
 
 ## Unreleased
 
+## v0.1.80
+
 - **Episodes are a Cinema row.** On a series' page in Cinema, press Left or Right to slide a season's episodes past the fixed white frame. The episode in the frame widens into its picture, with its air date, length and synopsis underneath. The row opens on your next episode. Hold OK or press Menu for watched actions. Classic keeps its list.
 - **Moving artwork on the title page.** The picture behind a title's details moves slowly, like the featured banner on Home: Cinema pans and zooms, Classic zooms in. In Cinema it pauses while you are further down the page. Turn on Reduce motion to keep it still.
 
