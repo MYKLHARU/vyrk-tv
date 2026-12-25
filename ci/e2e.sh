@@ -817,6 +817,75 @@ if on_screen home-clock 'text="VYRK\|text="Home"\|content-desc="Home"'; then
 else fail "Home's top bar couldn't be read"; fi
 shot home-clock
 
+# Cinema: a season is one row. Left and Right slide its episodes past a fixed frame that shows the one
+# it holds with its synopsis; both ends hold and Up returns to the season. Home's rows share that frame.
+set_theme() {  # $1 its place in the setting: 0 Classic, 1 Cinema
+  to_home_tab
+  until_focus KEYCODE_DPAD_RIGHT '^nav:settings$' 9 || return 1
+  key KEYCODE_DPAD_CENTER 2 "open settings"
+  focus_matches '^settings:profile$' 6 || return 1
+  key KEYCODE_DPAD_RIGHT 1.2 "into Profile & appearance"
+  until_focus KEYCODE_DPAD_DOWN '^set:theme:' 6 || return 1
+  if [[ "$(focus_now)" != "set:theme:$1" ]]; then
+    if (( $1 )); then key KEYCODE_DPAD_RIGHT 1.1 "to Cinema"; else key KEYCODE_DPAD_LEFT 1.1 "to Classic"; fi
+  fi
+  expect "^set:theme:$1\$" "the theme setting"
+  key KEYCODE_DPAD_CENTER 1.5 "choose the theme"
+  key KEYCODE_BACK 1.5 "leave settings"
+}
+open_title() {  # $1 series
+  adbs am start -a android.intent.action.VIEW -d "'vyrk://open?type=series&id=$1'" "$PKG" >/dev/null
+  sleep 5
+  wait_focus '^info:play$' 15
+}
+to_episodes() { until_focus KEYCODE_DPAD_DOWN '^season:' 3 && key KEYCODE_DPAD_DOWN 1.4 "into the episodes"; }
+close_title() { for _ in 1 2 3 4; do [[ "$(focus_now)" =~ ^(info|season|episode): ]] || break; key KEYCODE_BACK 1.5 "close the title page"; done; }
+if set_theme 1; then
+  open_title vyrk-season
+  if to_episodes; then
+    expect '^episode:vyrk-season:1:[123]$' "Cinema: Down from the season enters its episodes"
+    for _ in 1 2 3; do key KEYCODE_DPAD_LEFT 1 "to the first episode"; done
+    expect '^episode:vyrk-season:1:1$' "Cinema: the first episode holds the row's start"
+    key KEYCODE_DPAD_RIGHT 1.4 "the next episode"
+    expect '^episode:vyrk-season:1:2$' "Cinema: Right slides the next episode into the frame"
+    if on_screen cinema-episode 'What happens in episode 2'; then log "ok: Cinema: the synopsis is the framed episode's"
+    else fail "Cinema: the framed episode's synopsis isn't shown"; fi
+    for _ in 1 2 3; do key KEYCODE_DPAD_RIGHT 1 "past the last episode"; done
+    expect '^episode:vyrk-season:1:3$' "Cinema: the last episode holds the row's end"
+    key KEYCODE_DPAD_LEFT 1.2 "back one episode"
+    longpress KEYCODE_DPAD_CENTER 1.5
+    expect '^episode:mark$' "Cinema: holding OK opens the watched actions"
+    key KEYCODE_BACK 1.5 "close them"
+    # A window of its own: the page behind it doesn't gain focus again, so ask where the remote is by moving it.
+    key KEYCODE_DPAD_LEFT 1.2 "one episode back"
+    expect '^episode:vyrk-season:1:1$' "Cinema: closing them returns to the episodes"
+    key KEYCODE_DPAD_UP 1.2 "up to the season"
+    expect '^season:1$' "Cinema: Up returns to the season"
+  fi
+  close_title
+  # Real artwork, for review. The emulator runs without animations: on for the first two, between
+  # which the backdrop pans back over 16 seconds.
+  adbs settings put global animator_duration_scale 1
+  open_title tt0944947
+  shot cinema-details; sleep 8; shot cinema-details-moved
+  adbs settings put global animator_duration_scale 0
+  if to_episodes; then
+    sleep 3; shot cinema-episodes
+    key KEYCODE_DPAD_RIGHT 3 "the next episode"; shot cinema-episodes-next
+    key KEYCODE_DPAD_UP 1.5 "up to the season"; shot cinema-episodes-season
+  fi
+  close_title
+  to_home_tab
+  if until_focus KEYCODE_DPAD_DOWN '^poster:' 5; then
+    sleep 2; shot cinema-home-row
+    key KEYCODE_DPAD_RIGHT 1.5 "the next title"
+    expect '^poster:.*#1$' "Cinema: Home's rows slide as before"
+    key KEYCODE_DPAD_LEFT 1.5 "back to the first title"
+    expect '^poster:.*#0$' "Cinema: and back"
+  fi
+  set_theme 0 || fail "couldn't return to the Classic theme"
+else fail "couldn't choose the Cinema theme"; fi
+
 # Ordinary info page, using AIO's real MAL/relation/canonical-parent response shape.
 adbs am start -a android.intent.action.VIEW -d "'vyrk://open?type=series&id=mal:62516'" "$PKG" >/dev/null
 sleep 11

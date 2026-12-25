@@ -82,7 +82,7 @@ internal fun CinemaInfo(
             }.coerceAtMost(screen)
         }
         // One continuous page. Only entering a new section moves it. A parent
-        // verticalScroll would also respond to the episode grid's focus requests.
+        // verticalScroll would also respond to the episode row's focus requests.
         val total = heights.values.fold(hero) { h, section -> h + section }
         val range = total - screen
         val target = if (active !in visible) 0.dp else visible.takeWhile { it != active }
@@ -101,7 +101,7 @@ internal fun CinemaInfo(
             Column(Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true)
                 .height(total).offset { IntOffset(0, -scroll.value.roundToPx()) }) {
                 Box(Modifier.fillMaxWidth().height(hero).onFocusChanged { if (it.hasFocus) enter(null) }.focusGroup()) {
-                    key(meta.type, meta.id) { TitleBackdrop(art.backdrops, cinema = true) { 0f } }
+                    key(meta.type, meta.id) { TitleBackdrop(art.backdrops, cinema = true, moving = active == null) { 0f } }
                     Column(Modifier.fillMaxSize().padding(horizontal = margin)) {
                         Row(Modifier.fillMaxWidth().padding(top = if (tall) 20.dp else 8.dp),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {

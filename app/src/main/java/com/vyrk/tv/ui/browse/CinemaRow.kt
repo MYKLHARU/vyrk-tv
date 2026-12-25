@@ -40,7 +40,8 @@ import com.vyrk.tv.ui.theme.LocalReduceMotion
 import com.vyrk.tv.ui.theme.Vyrk
 import com.vyrk.tv.ui.theme.motionSpec
 
-private val captionHeight = 82.dp
+/** The facts and two lines of synopsis under the frame. */
+internal val captionHeight = 82.dp
 
 /** A real, stationary focus target. Left and Right change the title inside it, so even the
  * last title and short rows stay on the same axis. Up and Down remain normal TV focus moves. */
@@ -117,6 +118,73 @@ internal fun CinemaRow(
         if (focused && meta != null && index >= items.size - 6) onLoadMore()
     }
 
+    @Composable
+    fun card(i: Int): CinemaFace {
+        val title = items.getOrNull(i) ?: return remember(i, action) { CinemaFace(null, i, action = action) }
+        val kind = row?.kind
+        val item = library[title.id]
+        val episodes = newEpisodes[title.id].orEmpty()
+        val airs = row?.airs?.get(title.id)
+        return remember(title, i, kind, item, episodes, airs) { CinemaFace(title, i, kind, item, episodes, airs) }
+    }
+    val face = card(index)
+    CinemaRail(
+        index, last, height, focused, { focused = it }, requester, coords, face.spoken(),
+        onSelect = { select(it) },
+        // [cursor], not [index]: a second press can come before the first has been drawn.
+        onMove = { step -> (cursor + step in 0..last).also { if (it) select(cursor + step) } },
+        onClick = {
+            if (meta == null) onAction() else {
+                OpenOrigin.from(coords[0])
+                callbacks.onClick(meta, index)
+            }
+        },
+        onLongClick = { if (meta != null) callbacks.onLongClick(meta, index) else onAction() },
+        modifier = modifier, inset = inset,
+        onKey = { key ->
+            when {
+                meta == null -> false
+                key == Key.Menu -> { callbacks.onLongClick(meta, index); true }
+                key == Key.MediaPlayPause || key == Key.MediaPlay -> { callbacks.onPlayPause(meta, index); true }
+                else -> false
+            }
+        },
+        caption = { space ->
+            Crossfade(meta, animationSpec = motionSpec(200), label = "cinema description", modifier = space) { title ->
+                if (title != null) CinemaCaption(title, if (title == meta) full else null)
+            }
+        },
+        frame = { width ->
+            Crossfade(face, animationSpec = motionSpec(220), label = "cinema artwork") { card ->
+                CinemaCard(card, width, height, wide = focused)
+            }
+            if (autoPreview && focused && meta != null) {
+                com.vyrk.tv.ui.preview.HeaderTrailer(meta, full, sound, Modifier.fillMaxSize(), cinema = true)
+            }
+        },
+    ) { i, width -> CinemaCard(card(i), width, height, wide = false) }
+}
+
+/**
+ * The fixed frame of a Cinema row and the cards that slide past it, for titles and episodes alike.
+ * The frame is the only focus target. Left and Right ask [onMove], and leave the row when it says no.
+ * While focused it widens over a [caption]; [card] draws the entry at an index at the width given.
+ */
+@Composable
+internal fun CinemaRail(
+    index: Int, last: Int, height: Dp, focused: Boolean, onFocused: (Boolean) -> Unit,
+    requester: FocusRequester, coords: Array<LayoutCoordinates?>, description: String,
+    onSelect: (Int) -> Unit, onMove: (Int) -> Boolean, onClick: () -> Unit, onLongClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    inset: Dp = Dimens.screenMargin,
+    /** Where focus goes from the frame, when that isn't simply the nearest thing. */
+    exits: Modifier = Modifier,
+    /** Any other key, as it is released. */
+    onKey: (Key) -> Boolean = { false },
+    caption: @Composable (Modifier) -> Unit,
+    frame: @Composable (Dp) -> Unit,
+    card: @Composable (Int, Dp) -> Unit,
+) {
     val portrait = height * (2f / 3f)
     val expanded = height * (16f / 9f)
     // A single transition keeps the outgoing synopsis from disappearing in one
@@ -133,17 +201,7 @@ internal fun CinemaRow(
     val c = Vyrk.colors
     val gap = 11.dp
     val pitch = portrait + gap
-    @Composable
-    fun card(i: Int): CinemaFace {
-        val title = items.getOrNull(i) ?: return remember(i, action) { CinemaFace(null, i, action = action) }
-        val kind = row?.kind
-        val item = library[title.id]
-        val episodes = newEpisodes[title.id].orEmpty()
-        val airs = row?.airs?.get(title.id)
-        return remember(title, i, kind, item, episodes, airs) { CinemaFace(title, i, kind, item, episodes, airs) }
-    }
-    val face = card(index)
-    val description = face.spoken()
+    val tapped by rememberUpdatedState(onSelect)
     val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
     Column(modifier.fillMaxWidth()) {
         BoxWithConstraints(Modifier.fillMaxWidth().height(height + 8.dp).clipToBounds().padding(vertical = 4.dp)) {
@@ -166,62 +224,45 @@ internal fun CinemaRow(
                 translationX = (if (rtl) -1 else 1) * delta * (portrait.roundToPx() + gap.roundToPx())
             }, horizontalArrangement = Arrangement.spacedBy(gap)) {
                 for (i in window) key(i) {
-                    val poster = card(i)
-                    Box(Modifier.size(portrait, height).clearAndSetSemantics { }.pointerInput(i, poster.meta, last) {
-                        detectTapGestures { select(i); requester.requestFocus() }
+                    Box(Modifier.size(portrait, height).clearAndSetSemantics { }.pointerInput(i) {
+                        detectTapGestures { tapped(i); requester.requestFocus() }
                     }) {
-                        CinemaCard(poster, portrait, height, wide = false)
+                        card(i, portrait)
                     }
                 }
             }
             if (index > 0 && inset > gap) {
                 Box(Modifier.width(inset - gap).fillMaxHeight().clipToBounds()) {
                     Box(Modifier.wrapContentWidth(androidx.compose.ui.Alignment.End, unbounded = true).width(portrait)) {
-                        CinemaCard(card(index - 1), portrait, height, wide = false)
+                        card(index - 1, portrait)
                     }
                 }
             }
 
             Surface(
-                onClick = {
-                    if (meta == null) onAction() else {
-                        OpenOrigin.from(coords[0])
-                        callbacks.onClick(meta, index)
-                    }
-                },
-                onLongClick = { if (meta != null) callbacks.onLongClick(meta, index) else onAction() },
+                onClick = onClick,
+                onLongClick = onLongClick,
                 modifier = Modifier.padding(start = inset).height(height).layout { measurable, constraints ->
                     val w = width.value.roundToPx().coerceIn(constraints.minWidth, constraints.maxWidth)
                     val card = measurable.measure(constraints.copy(minWidth = w, maxWidth = w))
                     layout(card.width, card.height) { card.place(0, 0) }
-                }.onPlaced { coords[0] = it }
-                    .focusRequester(requester).onFocusChanged { focused = it.isFocused }
+                }.onPlaced { coords[0] = it }.then(exits)
+                    .focusRequester(requester).onFocusChanged { onFocused(it.isFocused) }
                     .semantics {
                         contentDescription = description
                         if (focused) liveRegion = LiveRegionMode.Polite
                         horizontalScrollAxisRange = ScrollAxisRange({ index.toFloat() }, { last.toFloat() })
                         scrollBy { x, _ ->
                             val next = (index + x.compareTo(0f)).coerceIn(0, last)
-                            if (next != index) select(next)
+                            if (next != index) onSelect(next)
                             next != index
                         }
                     }
                     .onPreviewKeyEvent { e ->
                         when (e.key) {
-                            Key.DirectionLeft, Key.DirectionRight -> {
-                                val step = if ((e.key == Key.DirectionRight) != rtl) 1 else -1
-                                if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                                val next = cursor + step
-                                if (next !in 0..last) return@onPreviewKeyEvent false
-                                select(next)
-                                true
-                            }
-                            Key.Menu, Key.MediaPlayPause, Key.MediaPlay -> {
-                                if (meta == null || e.type != KeyEventType.KeyUp) return@onPreviewKeyEvent false
-                                if (e.key == Key.Menu) callbacks.onLongClick(meta, index) else callbacks.onPlayPause(meta, index)
-                                true
-                            }
-                            else -> false
+                            Key.DirectionLeft, Key.DirectionRight ->
+                                e.type == KeyEventType.KeyDown && onMove(if ((e.key == Key.DirectionRight) != rtl) 1 else -1)
+                            else -> e.type == KeyEventType.KeyUp && onKey(e.key)
                         }
                     },
                 shape = ClickableSurfaceDefaults.shape(Dimens.posterShape),
@@ -230,29 +271,21 @@ internal fun CinemaRow(
                 border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, Color.White))),
                 glow = ClickableSurfaceDefaults.glow(focusedGlow = androidx.tv.material3.Glow.None),
             ) {
-                Crossfade(face, animationSpec = motionSpec(220), label = "cinema artwork") { card ->
-                    CinemaCard(card, if (focused) expanded else portrait, height, wide = focused)
-                }
-                if (autoPreview && focused && meta != null) {
-                    com.vyrk.tv.ui.preview.HeaderTrailer(meta, full, sound, Modifier.fillMaxSize(), cinema = true)
-                }
+                frame(if (focused) expanded else portrait)
             }
         }
         // Avoid composing the incoming text on the keypress frame when the
         // caption is still fully clipped. Keep the old text until it closes.
         val showCaption by remember(expansion) { derivedStateOf { expansion.value > 0f } }
         if (showCaption) {
-            Crossfade(meta, animationSpec = motionSpec(200), label = "cinema description",
-                modifier = Modifier.padding(horizontal = inset).fillMaxWidth().clipToBounds()
-                    .layout { measurable, constraints ->
-                        // Measure the text at full size. Only the space reserved in the
-                        // list and the clip change while the row expands or contracts.
-                        val caption = measurable.measure(constraints)
-                        val visible = (captionHeight * expansion.value).roundToPx()
-                        layout(caption.width, visible) { caption.place(0, 0) }
-                    }.height(captionHeight)) { title ->
-                if (title != null) CinemaCaption(title, if (title == meta) full else null)
-            }
+            caption(Modifier.padding(horizontal = inset).fillMaxWidth().clipToBounds()
+                .layout { measurable, constraints ->
+                    // Measure the text at full size. Only the space reserved in the
+                    // list and the clip change while the row expands or contracts.
+                    val text = measurable.measure(constraints)
+                    val visible = (captionHeight * expansion.value).roundToPx()
+                    layout(text.width, visible) { text.place(0, 0) }
+                }.height(captionHeight))
         }
     }
 }
