@@ -210,7 +210,8 @@ class Handler(SimpleHTTPRequestHandler):
             genres = ["A VYRK Genre"] if mid == "vyrk-season" else []
             return self._json({"meta": {"id": mid, "type": "series", "name": name, "runtime": runtime, "genres": genres,
                 "videos": [{"id": f"{mid}:1:{n}", "title": f"Episode {n}", "season": 1, "episode": n,
-                    "released": at, "runtime": runtime} for n, at in aired + ([(3, tomorrow)] if mid == "vyrk-season" else [])]}})
+                    "released": at, "runtime": runtime, "overview": f"What happens in episode {n}." if mid == "vyrk-season" else None}
+                    for n, at in aired + ([(3, tomorrow)] if mid == "vyrk-season" else [])]}})
         if path.startswith("/catalog/series/calendar-videos/calendarVideosIds="):
             # Cinemeta's shape: full details under metasDetailed, null for a show it doesn't know.
             # Only vyrk-full has an episode to come, this time tomorrow.

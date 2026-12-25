@@ -132,8 +132,8 @@ not run yet.
 | Sources pane: counts, Refresh, resolution and language filters, cards, Recommended, details with ranking reasons, explained exclusions, per-case empty messages | `InfoPage.SourcesPane` | Done | E2E, showcase |
 | Settings: show sources on info page, load sources when opening details | Settings › Streams | Built | — |
 | Series season guide: season picker, Mark season watched, episodes with still/air date/synopsis/progress/watched, episode menu, unaired local date/time, blur unwatched | `InfoPage.SeasonGuide` | Built | showcase |
-| Cinema on TV shows title information, credits, seasons and episodes on one scrolling page. Down reaches more sections and Back returns to Play. The episode on the button follows playback progress and watched history. | `CinemaInfo`, `InfoPage` | Built | `CinemaInfoTest` |
-| Cinema arranges episodes in a grid sized for the TV and the text scale. Hold OK or press Menu for watched actions. Classic retains its list. | `CinemaEpisodeGrid`, `CinemaEpisodeFace` | Built | `CinemaEpisodesTest` |
+| Cinema on TV shows title information, credits, seasons and episodes on one scrolling page. Down reaches more sections and Back returns to Play. The episode on the button follows playback progress and watched history. Its artwork moves like the theme's Home banner, pauses below the first section and is still with Reduce motion. | `CinemaInfo`, `InfoPage` | Built | `CinemaInfoTest` |
+| Cinema shows a season as one row sliding past the same fixed frame as Home's titles (`CinemaRail`), opening on the next episode, with its air date, length and synopsis below. Both ends hold and Up returns to the season. Hold OK or press Menu for watched actions. Classic retains its list. | `CinemaEpisodeRow`, `CinemaRail` | Built | `CinemaEpisodesTest`, E2E |
 
 ## Ranking and playback
 

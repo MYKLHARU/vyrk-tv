@@ -460,7 +460,7 @@ fun Top10Card(onAdd: () -> Unit, onNotNow: () -> Unit, addReq: FocusRequester, o
  * some life. Off with Reduce motion.
  */
 @Composable
-private fun slowDrift(key: String): Modifier {
+internal fun slowDrift(key: String): Modifier {
     if (com.vyrk.tv.ui.theme.LocalReduceMotion.current) return Modifier
     val zoom = androidx.compose.runtime.remember(key) { androidx.compose.animation.core.Animatable(1f) }
     androidx.compose.runtime.LaunchedEffect(key) {
@@ -469,9 +469,9 @@ private fun slowDrift(key: String): Modifier {
     return Modifier.graphicsLayer { scaleX = zoom.value; scaleY = zoom.value }
 }
 
-/** Cinema artwork only. Freeze the current frame under video and when leaving the banner. */
+/** Cinema artwork, on the banner and the title page. Freeze the current frame under video and when focus leaves it. */
 @Composable
-private fun featureMotion(url: String, active: Boolean): Modifier {
+internal fun featureMotion(url: String, active: Boolean): Modifier {
     if (com.vyrk.tv.ui.theme.LocalReduceMotion.current) return Modifier
     val pan = remember(url) { androidx.compose.animation.core.Animatable(0f) }
     androidx.compose.runtime.LaunchedEffect(pan, active) {
