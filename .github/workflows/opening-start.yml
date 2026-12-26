@@ -13,15 +13,20 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        build: [v80, v81]
-        shard: [1, 2, 3, 4, 5]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v5
         with:
           name: apks
-          path: dist
-          run-id: ${{ matrix.build == 'v80' && '51770699530' || '51922465128' }}
+          path: dist/v80
+          run-id: '51770699530'
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v5
+        with:
+          name: apks
+          path: dist/v81
+          run-id: '51922465128'
           github-token: ${{ github.token }}
       - name: Enable KVM
         run: |
@@ -38,4 +43,4 @@ jobs:
           heap-size: 512M
           disable-animations: true
           emulator-options: -no-window -gpu swangle -noaudio -no-boot-anim -no-snapshot -no-metrics
-          script: BUILD=${{ matrix.build }} APK="$(ls dist/*-universal.apk)" bash ci/opening_start.sh
+          script: SHARD=${{ matrix.shard }} bash ci/opening_start.sh
