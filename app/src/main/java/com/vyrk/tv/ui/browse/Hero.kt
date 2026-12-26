@@ -393,7 +393,7 @@ fun Hero(
 
 /** A carousel arrow at the side of the hero. Not focusable; [lit] when its key was just pressed. */
 @Composable
-private fun HeroArrow(icon: Int, lit: Boolean, modifier: Modifier = Modifier) {
+internal fun HeroArrow(icon: Int, lit: Boolean, modifier: Modifier = Modifier) {
     val c = Vyrk.colors
     val fill by androidx.compose.animation.animateColorAsState(if (lit) c.accent else c.shade.copy(alpha = 0.22f), motionSpec(Motion.FAST), label = "arrow-fill")
     val ink by androidx.compose.animation.animateColorAsState(if (lit) c.onAccent else c.text, motionSpec(Motion.FAST), label = "arrow-ink")

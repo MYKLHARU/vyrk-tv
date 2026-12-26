@@ -174,6 +174,8 @@ dismiss_stall_prompt() {
   fi
 }
 
+ev_count() { adb_run logcat -d -s VyrkEvent:I 2>/dev/null | grep -c "$1" || true; }
+
 # CI runs the journey as two halves on separate emulators (E2E_PART=1 or 2); both share the
 # set-up above. Without E2E_PART the whole journey runs.
 PART=${E2E_PART:-all}
@@ -393,7 +395,6 @@ key KEYCODE_BACK 1.5 "back to tabs"
 # ---------------------------------------------------------------- instant start
 # The title page gets the source ready (the broken 4K answers 404, so the 720p file is cached),
 # and the player then reads its start from the cache: first_frame says how many bytes came from it.
-ev_count() { adb_run logcat -d -s VyrkEvent:I 2>/dev/null | grep -c "$1" || true; }
 READY_BEFORE=$(ev_count 'instant_start ready')
 FRAMES_BEFORE=$(ev_count 'first_frame exo')
 adbs am start -a android.intent.action.VIEW -d "'vyrk://open?type=movie&id=tt1254207'" "$PKG" >/dev/null
@@ -863,6 +864,18 @@ if set_theme 1; then
     expect '^season:1$' "Cinema: Up returns to the season"
   fi
   close_title
+  # An add-on's own trailer file plays from the title page, without YouTube.
+  SHOWN_BEFORE=$(ev_count 'trailer shown file')
+  open_title vyrk-season
+  key KEYCODE_DPAD_RIGHT 1.2 "to Trailer"
+  expect '^info:trailer$' "Cinema: the Trailer button"
+  key KEYCODE_DPAD_CENTER 1 "play the trailer"
+  for _ in $(seq 1 15); do (( $(ev_count 'trailer shown file') > SHOWN_BEFORE )) && break; sleep 1; done
+  if (( $(ev_count 'trailer shown file') > SHOWN_BEFORE )); then
+    log "ok: Cinema: an add-on's trailer file plays ($(adb_run logcat -d -s VyrkEvent:I 2>/dev/null | grep -oE 'trailer shown file ms=[0-9]+' | tail -n 1))"
+  else fail "Cinema: the add-on's trailer file didn't play"; fi
+  shot cinema-trailer-file
+  key KEYCODE_BACK 1.5 "close the trailer"
   # Real artwork, for review. The emulator runs without animations: on for the first two, between
   # which the backdrop pans back over 16 seconds.
   adbs settings put global animator_duration_scale 1
@@ -876,6 +889,17 @@ if set_theme 1; then
   fi
   close_title
   to_home_tab
+  # Play is the banner's only button: Left and Right on it move through the featured titles.
+  if until_focus KEYCODE_DPAD_DOWN '^hero:watch$' 2; then
+    MOVED_BEFORE=$(ev_count 'hero moved')
+    sleep 2; shot cinema-hero
+    key KEYCODE_DPAD_RIGHT 2 "the next featured title"; shot cinema-hero-next
+    expect '^hero:watch$' "Cinema: Right on the banner stays on Play"
+    key KEYCODE_DPAD_LEFT 1.5 "the title before"
+    expect '^hero:watch$' "Cinema: and so does Left"
+    if (( $(ev_count 'hero moved') == MOVED_BEFORE + 2 )); then log "ok: Cinema: Left and Right move through the featured titles"
+    else fail "Cinema: Left and Right on Play didn't change the featured title"; fi
+  else fail "Cinema: Down from the tabs didn't reach the banner"; fi
   if until_focus KEYCODE_DPAD_DOWN '^poster:' 5; then
     sleep 2; shot cinema-home-row
     key KEYCODE_DPAD_RIGHT 1.5 "the next title"

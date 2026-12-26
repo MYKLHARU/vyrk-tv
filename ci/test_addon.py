@@ -209,6 +209,7 @@ class Handler(SimpleHTTPRequestHandler):
             aired = [(n, "2020-01-01T00:00:00.000Z") for n in (1, 2)]
             genres = ["A VYRK Genre"] if mid == "vyrk-season" else []
             return self._json({"meta": {"id": mid, "type": "series", "name": name, "runtime": runtime, "genres": genres,
+                "trailers": [{"source": f"{BASE}/media/sample-720p.mp4", "type": "Trailer"}] if mid == "vyrk-season" else [],
                 "videos": [{"id": f"{mid}:1:{n}", "title": f"Episode {n}", "season": 1, "episode": n,
                     "released": at, "runtime": runtime, "overview": f"What happens in episode {n}." if mid == "vyrk-season" else None}
                     for n, at in aired + ([(3, tomorrow)] if mid == "vyrk-season" else [])]}})

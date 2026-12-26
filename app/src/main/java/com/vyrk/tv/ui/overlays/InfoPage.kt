@@ -155,14 +155,14 @@ fun InfoPage(o: Overlay.Info) {
     val writerLabel = str(R.string.writer)
     val people = remember(full, tmdb, directorLabel) { TitlePeople.of(full, tmdb, directorLabel, writerLabel) }
     val extras = remember(full, meta, tmdb) { TitleExtras.of(meta, full, tmdb) }
-    val mainTrailer = full?.youtubeTrailerId ?: meta.trailerStreams.firstNotNullOfOrNull { it.ytId }
+    val trailer = remember(full, meta) { com.vyrk.core.catalog.BannerSource.forTitle(meta, full).firstOrNull() }
     val related = tmdb?.recommendations.orEmpty()
     val tabs = buildList {
         if (isSeries) add(InfoTab.EPISODES) else if (showSourcesTab) add(InfoTab.SOURCES)
         add(InfoTab.DETAILS)
         if (people.cast.isNotEmpty() || people.crew.isNotEmpty()) add(InfoTab.CAST)
         if (related.isNotEmpty()) add(InfoTab.RELATED)
-        if (extras.any { it.key != mainTrailer }) add(InfoTab.EXTRAS)
+        if (extras.any { it.key != trailer?.value }) add(InfoTab.EXTRAS)
     }
     val defaultTab = when { o.showSources && InfoTab.SOURCES in tabs -> InfoTab.SOURCES; isSeries -> InfoTab.EPISODES; else -> InfoTab.DETAILS }
     var tab by remember(meta.id) { mutableStateOf(defaultTab) }
@@ -216,7 +216,7 @@ fun InfoPage(o: Overlay.Info) {
         val actions: @Composable () -> Unit = {
             // A title opened from a link is only an ID until its details load: the library saves its name.
             val named = if (meta.name.isNotBlank()) meta else full?.toPreview()?.copy(id = meta.id, type = meta.type) ?: meta
-            HeroActions(named, item, isSeries, playReq, cinema = cinema, episode = episode, onPlay = {
+            HeroActions(named, item, isSeries, playReq, cinema = cinema, episode = episode, warmTrailer = cinema && trailer?.youtube == true, onPlay = {
                 val ranked = (sources as? SourcesState.Ready)?.ranked
                 Playback.start(activity, graph, session, meta, videoId = episode?.id, ranked = if (isSeries) null else ranked, origin = o.origin)
             }, onTrailer = { closeOverlay(app, o); app.preview = meta })
@@ -414,8 +414,10 @@ private fun TitleBadges(certificate: String?, imdb: Double?, badges: List<com.vy
 /** Play (or Resume, naming the episode), Trailer, Library and Watched. Up from the tabs comes back to the last one focused. */
 @Composable
 private fun HeroActions(meta: MetaPreview, item: LibraryItem?, isSeries: Boolean, playReq: FocusRequester,
-                        cinema: Boolean, episode: Video?, onPlay: () -> Unit, onTrailer: () -> Unit) {
+                        cinema: Boolean, episode: Video?, warmTrailer: Boolean, onPlay: () -> Unit, onTrailer: () -> Unit) {
     val session = LocalSession.current ?: return
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     Row(Modifier.focusRestorer(playReq), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         val inCw = item?.isInContinueWatching == true
         // The flagship action, as on Home: a glowing pill; a series names the episode it resumes.
@@ -427,7 +429,9 @@ private fun HeroActions(meta: MetaPreview, item: LibraryItem?, isSeries: Boolean
             height = ACTION_H + 2.dp, horizontalPadding = 26.dp, glow = !cinema, shape = Dimens.pillShape,
             modifier = Modifier.focusRequester(playReq).traceFocus("info:play"), onClick = onPlay)
         VyrkButton(str(R.string.trailer), icon = R.drawable.ic_trailer, height = ACTION_H, horizontalPadding = 20.dp, style = ButtonStyle.OUTLINE, shape = Dimens.pillShape,
-            modifier = Modifier.traceFocus("info:trailer"), onClick = onTrailer)
+            // On the button: get the player ready, so the trailer starts sooner.
+            modifier = Modifier.traceFocus("info:trailer").onFocusChanged { if (it.isFocused && warmTrailer) com.vyrk.tv.ui.preview.SharedPlayer.warm(context, lifecycle) },
+            onClick = onTrailer)
         val inLib = item?.inLibrary == true
         VyrkIconButton(if (inLib) R.drawable.ic_check else R.drawable.ic_plus, str(if (inLib) R.string.in_library else R.string.add_to_library),
             onClick = { if (inLib) session.removeFromLibrary(meta.id) else session.addToLibrary(meta) },

@@ -9,11 +9,13 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -21,10 +23,15 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.annotation.OptIn
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import com.vyrk.core.catalog.BannerSource
 import com.vyrk.tv.ui.theme.motionSpec
@@ -50,7 +57,8 @@ class BannerPlayback(sources: List<BannerSource>) {
 fun BannerTrailer(playback: BannerPlayback) {
     val source = playback.source ?: return
     var ready by remember(playback) { mutableStateOf(false) }
-    LaunchedEffect(playback) { delay(1_600); ready = true }
+    // It loads behind the artwork: wait only long enough not to load every title passed.
+    LaunchedEffect(playback) { delay(300); ready = true }
     if (!ready) return
     key(playback, source) {
         var ratio by remember { mutableFloatStateOf(16f / 9f) }
@@ -77,18 +85,43 @@ fun BannerTrailer(playback: BannerPlayback) {
                         }
                     }
                 } else {
-                    FileTrailer(source.value, { ratio = it }, ::started, ::stopped)
+                    FileTrailer(source.value, muted = false, cinema = true, zoom = true, { ratio = it }, ::started, ::stopped)
                 }
             }
         }
     }
 }
 
-/** TextureView keeps the parent crop, corner radius, fade and foreground Compose controls. */
+/** An add-on's own trailer file, filling its space ([crop]) or fitted inside it. */
 @Composable
-private fun FileTrailer(url: String, onRatio: (Float) -> Unit, onFrame: () -> Unit, onStop: (Boolean) -> Unit) {
+internal fun DirectTrailer(url: String, muted: Boolean, cinema: Boolean, crop: Boolean = true, onFrame: () -> Unit, onStop: (failed: Boolean) -> Unit) {
+    var ratio by remember { mutableFloatStateOf(16f / 9f) }
+    BoxWithConstraints(Modifier.fillMaxSize().clipToBounds(), contentAlignment = Alignment.Center) {
+        val w = if (crop) maxOf(maxWidth, maxHeight * ratio) else minOf(maxWidth, maxHeight * ratio)
+        Box(Modifier.requiredSize(w, w / ratio)) { FileTrailer(url, muted, cinema, zoom = cinema && crop, { ratio = it }, onFrame, onStop) }
+    }
+}
+
+/** TextureView keeps the parent crop, corner radius, fade and foreground Compose controls. */
+@OptIn(UnstableApi::class)
+@Composable
+private fun FileTrailer(url: String, muted: Boolean, cinema: Boolean, zoom: Boolean, onRatio: (Float) -> Unit, onFrame: () -> Unit, onStop: (Boolean) -> Unit) {
     val context = LocalContext.current
-    val player = remember(url) { ExoPlayer.Builder(context.applicationContext).build() }
+    // Start on half a second of video, and hold little: most trailers are left before the end.
+    val player = remember(url) {
+        ExoPlayer.Builder(context.applicationContext)
+            .setLoadControl(DefaultLoadControl.Builder().setBufferDurationsMs(15_000, 15_000, 500, 1_500).build()).build()
+    }
+    val state by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
+    val resumed = state.isAtLeast(Lifecycle.State.RESUMED)
+    var framed by remember(url) { mutableStateOf(false) }
+    val stop by rememberUpdatedState(onStop)
+    LaunchedEffect(player, resumed) {
+        player.playWhenReady = resumed
+        if (resumed && !framed) { delay(13_000); if (!framed) stop(true) }
+    }
+    val volume = when { muted -> 0f; cinema -> CINEMA_VOLUME_PERCENT / 100f; else -> 1f }
+    LaunchedEffect(player, volume) { player.volume = volume }
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onVideoSizeChanged(videoSize: VideoSize) {
@@ -97,17 +130,16 @@ private fun FileTrailer(url: String, onRatio: (Float) -> Unit, onFrame: () -> Un
                     if (r.isFinite() && r in 0.25f..6f) onRatio(r)
                 }
             }
-            override fun onRenderedFirstFrame() = onFrame()
+            override fun onRenderedFirstFrame() { framed = true; onFrame() }
             override fun onPlayerError(error: PlaybackException) = onStop(true)
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_ENDED) onStop(false)
             }
         }
-        player.volume = CINEMA_VOLUME_PERCENT / 100f
+        player.volume = volume
         player.addListener(listener)
         player.setMediaItem(MediaItem.fromUri(url))
         player.prepare()
-        player.playWhenReady = true
         onDispose {
             player.removeListener(listener)
             player.volume = 0f
@@ -120,6 +152,6 @@ private fun FileTrailer(url: String, onRatio: (Float) -> Unit, onFrame: () -> Un
             isClickable = false
             player.setVideoTextureView(this)
         } },
-        modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = CINEMA_ZOOM; scaleY = CINEMA_ZOOM },
+        modifier = Modifier.fillMaxSize().graphicsLayer { if (zoom) { scaleX = CINEMA_ZOOM; scaleY = CINEMA_ZOOM } },
     )
 }

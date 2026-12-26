@@ -18,7 +18,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.vyrk.tv.ui.theme.motionSpec
@@ -26,7 +30,6 @@ import com.vyrk.tv.ui.theme.Motion
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import com.vyrk.tv.ui.components.VyrkIconButton
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -48,6 +51,9 @@ import com.vyrk.tv.ui.traceFocus
 import com.vyrk.tv.ui.tryRequestFocus
 
 private val HERO_INSET = 26.dp
+private val ARROW_INSET = 14.dp
+// Clear of the arrow at the banner's left edge.
+private val TEXT_INSET = 66.dp
 
 /** One line of facts. Only display values actually supplied for this title. */
 @Composable
@@ -68,6 +74,10 @@ private fun FeaturedFacts(meta: MetaPreview, full: MetaItem?) {
     }
 }
 
+/**
+ * Cinema's featured banner. Play is its only button: Left and Right on it move through the titles,
+ * as in Classic, and holding OK (or Menu) opens the title menu.
+ */
 @Composable
 internal fun CinemaHero(
     items: List<MetaPreview>,
@@ -76,11 +86,8 @@ internal fun CinemaHero(
     art: TitleArt,
     height: Dp,
     hasProgress: Boolean,
-    inLibrary: Boolean,
     watchReq: FocusRequester,
     onWatch: () -> Unit,
-    onInfo: () -> Unit,
-    onLibrary: () -> Unit,
     onMenu: () -> Unit,
     onPrev: () -> Unit,
     onNext: () -> Unit,
@@ -92,8 +99,12 @@ internal fun CinemaHero(
     val title = full?.name?.takeIf { it.isNotBlank() } ?: meta.name
     val titleKey = com.vyrk.core.art.Artwork.titleKey(meta.type, meta.id)
     val buttonHeight = 38.dp
+    val textStart = if (carousel) TEXT_INSET else HERO_INSET
+    // Which arrow to light up briefly after Left (-1) or Right (+1) on Play.
+    var pressed by remember { mutableIntStateOf(0) }
+    LaunchedEffect(pressed, index) { if (pressed != 0) { kotlinx.coroutines.delay(260); pressed = 0 } }
     Box(
-        Modifier.fillMaxWidth().height(height).padding(horizontal = Dimens.screenMargin + HERO_INSET)
+        Modifier.fillMaxWidth().height(height).padding(horizontal = Dimens.screenMargin)
             .onFocusChanged { onFocusChanged(it.hasFocus) }
             .focusProperties { onEnter = { watchReq.tryRequestFocus() } }
             .onPreviewKeyEvent { e ->
@@ -111,8 +122,8 @@ internal fun CinemaHero(
             .focusGroup()
     ) {
         com.vyrk.tv.ui.components.VyrkMark(22.dp, accent = c.gold, highlight = c.goldHighlight,
-            modifier = Modifier.padding(top = 19.dp))
-        Column(Modifier.align(Alignment.BottomStart).fillMaxHeight().padding(top = 48.dp, bottom = 22.dp)
+            modifier = Modifier.padding(start = textStart, top = 19.dp))
+        Column(Modifier.align(Alignment.BottomStart).fillMaxHeight().padding(start = textStart, top = 48.dp, bottom = 22.dp)
             .width(500.dp), verticalArrangement = Arrangement.Bottom) {
             if (art.logos.isEmpty() && !art.logosLoading) {
                 Box(Modifier.weight(1f).width(410.dp), contentAlignment = Alignment.BottomStart) {
@@ -130,26 +141,25 @@ internal fun CinemaHero(
                     onClick = onWatch, onLongClick = onMenu, icon = R.drawable.ic_play,
                     height = buttonHeight, horizontalPadding = 22.dp, shape = Dimens.pillShape,
                     modifier = Modifier.focusRequester(watchReq).traceFocus("hero:watch").onPreviewKeyEvent { e ->
-                        if (carousel && e.key == Key.DirectionLeft) {
-                            if (e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 0) onPrev()
-                            true
-                        } else false
+                        // A held key doesn't race through the titles (repeats are ignored).
+                        val down = e.type == KeyEventType.KeyDown
+                        val first = down && e.nativeKeyEvent.repeatCount == 0
+                        when {
+                            carousel && e.key == Key.DirectionLeft -> { if (first) { pressed = -1; onPrev() }; down }
+                            carousel && e.key == Key.DirectionRight -> { if (first) { pressed = 1; onNext() }; down }
+                            else -> false
+                        }
                     },
-                )
-                VyrkButton(str(R.string.more_info), onClick = onInfo, onLongClick = onMenu, icon = R.drawable.ic_info,
-                    height = buttonHeight, horizontalPadding = 16.dp, modifier = Modifier.traceFocus("hero:info"))
-                VyrkIconButton(
-                    if (inLibrary) R.drawable.ic_check else R.drawable.ic_plus,
-                    str(if (inLibrary) R.string.remove_from_library else R.string.add_to_library),
-                    onClick = onLibrary, onLongClick = onMenu, size = buttonHeight, active = inLibrary,
-                    modifier = Modifier.traceFocus("hero:library"),
                 )
             }
         }
+        // Shown, not focused, as in Classic.
         if (carousel) {
-            Row(Modifier.align(Alignment.BottomEnd).padding(bottom = 22.dp).height(buttonHeight),
+            HeroArrow(R.drawable.ic_left, lit = pressed < 0, Modifier.align(Alignment.CenterStart).padding(start = ARROW_INSET))
+            HeroArrow(R.drawable.ic_right, lit = pressed > 0, Modifier.align(Alignment.CenterEnd).padding(end = ARROW_INSET))
+            Row(Modifier.align(Alignment.BottomEnd).padding(end = HERO_INSET, bottom = 22.dp).height(buttonHeight),
                 horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Row(Modifier.padding(end = 6.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     items.indices.forEach { i ->
                         val selected = i == index
                         val width by androidx.compose.animation.core.animateDpAsState(
@@ -157,10 +167,6 @@ internal fun CinemaHero(
                         Box(Modifier.size(width, 5.dp).background(if (selected) Color.White else Color.White.copy(alpha = 0.46f), CircleShape))
                     }
                 }
-                VyrkIconButton(R.drawable.ic_left, str(R.string.back) + " · " + items[(index + items.size - 1) % items.size].name,
-                    onClick = onPrev, size = 34.dp, modifier = Modifier.traceFocus("hero:previous"))
-                VyrkIconButton(R.drawable.ic_right, str(R.string.next) + " · " + items[(index + 1) % items.size].name,
-                    onClick = onNext, size = 34.dp, modifier = Modifier.traceFocus("hero:next"))
             }
         }
     }

@@ -464,8 +464,8 @@ fun BrowsePage(
                     val progress = heroMeta?.let { library[it.id]?.isInContinueWatching } == true
                     val watch: () -> Unit = { heroMeta?.let { onPlay(it, null) } }
                     val menu: () -> Unit = { heroMeta?.let { app.push(Overlay.ItemMenu(it, null)) } }
-                    val prev: () -> Unit = { model.heroIndex = (heroIndex - 1 + heroItems.size) % heroItems.size }
-                    val next: () -> Unit = { model.heroIndex = (heroIndex + 1) % heroItems.size }
+                    val prev: () -> Unit = { model.heroIndex = (heroIndex - 1 + heroItems.size) % heroItems.size; com.vyrk.tv.data.Diagnostics.trace("hero moved") }
+                    val next: () -> Unit = { model.heroIndex = (heroIndex + 1) % heroItems.size; com.vyrk.tv.data.Diagnostics.trace("hero moved") }
                     val focus: (Boolean) -> Unit = { f ->
                         heroFocused = f
                         flags.heroFocused.set(f)
@@ -480,13 +480,7 @@ fun BrowsePage(
                     if (cinema) {
                         CinemaHero(
                             heroItems, index, heroFull, heroArt, heroH, hasProgress = progress,
-                            inLibrary = heroMeta?.let { library[it.id]?.inLibrary } == true,
                             watchReq = watchReq, onWatch = watch, onMenu = menu, onPrev = prev, onNext = next, onFocusChanged = focus,
-                            onInfo = { heroMeta?.let { app.push(Overlay.Info(it, null)) } },
-                            onLibrary = { heroMeta?.let { m ->
-                                if (session.library.value[m.id]?.inLibrary == true) session.removeFromLibrary(m.id)
-                                else session.addToLibrary(m)
-                            } },
                         )
                     } else {
                         Hero(heroItems, index, heroFull, heroArt, heroH, progress, watchReq,

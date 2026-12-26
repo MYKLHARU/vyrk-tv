@@ -134,7 +134,7 @@ internal object TitleExtras {
     fun of(meta: MetaPreview, full: MetaItem?, tmdb: TmdbDetails?): List<Extra> {
         val fromTmdb = tmdb?.videos.orEmpty().map { Extra(it.key, it.name, it.type) }
         val fromAddon = (full?.trailerStreams ?: meta.trailerStreams).mapNotNull { t -> t.ytId?.takeIf { it.isNotBlank() }?.let { Extra(it, t.title.orEmpty(), "Trailer") } } +
-            (full?.trailers ?: meta.trailers).mapNotNull { t -> t.source.takeIf { it.isNotBlank() }?.let { Extra(it, "", t.type) } }
+            (full?.trailers ?: meta.trailers).mapNotNull { t -> t.source.takeIf { it.isNotBlank() }?.let { Extra(com.vyrk.core.catalog.BannerSource.parse(it)?.value ?: it, "", t.type) } }
         return (fromTmdb + fromAddon).distinctBy { it.key }
     }
 }
@@ -502,7 +502,11 @@ internal fun ExtraPlayer(x: TitleExtras.Extra, cinema: Boolean) {
     var state by remember(x.key) { mutableStateOf(com.vyrk.tv.ui.preview.TrailerState.LOADING) }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         if (state != com.vyrk.tv.ui.preview.TrailerState.REFUSED) {
-            com.vyrk.tv.ui.preview.YouTubeTrailer(x.key, muted = false, modifier = Modifier.fillMaxSize(),
+            val file = remember(x.key) { com.vyrk.core.catalog.BannerSource.parse(x.key)?.youtube == false }
+            if (file) com.vyrk.tv.ui.preview.DirectTrailer(x.key, muted = false, cinema = cinema, crop = false,
+                onFrame = { state = com.vyrk.tv.ui.preview.TrailerState.PLAYING }) { failed ->
+                state = if (failed) com.vyrk.tv.ui.preview.TrailerState.REFUSED else com.vyrk.tv.ui.preview.TrailerState.NONE
+            } else com.vyrk.tv.ui.preview.YouTubeTrailer(x.key, muted = false, modifier = Modifier.fillMaxSize(),
                 cinema = cinema && x.type.equals("trailer", ignoreCase = true)) { state = it }
         } else {
             Text(str(R.string.extra_refused), style = Vyrk.type.titleL, color = c.text, modifier = Modifier.align(Alignment.Center).padding(48.dp))
