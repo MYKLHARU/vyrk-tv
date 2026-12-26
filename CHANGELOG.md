@@ -4,6 +4,13 @@ All user-visible changes. Versions follow `vX.Y.Z` tags.
 
 ## Unreleased
 
+## v0.1.81
+
+- **One button on Cinema's banner.** Only Play is left. Press Left or Right on it to move through the featured titles, as in Classic. Hold OK for More info and Library.
+- **Trailers start sooner in Cinema.** They load behind the artwork as soon as you stop on a title, and one YouTube player stays ready between them.
+- **Trailer files from add-ons play everywhere.** When an add-on supplies its own trailer video, rows, the Trailer button and Extras now play it directly, as the featured banner already did. YouTube is the fallback.
+- **Fixed: the Trailer button did nothing for titles opened from the Library, Search or Discover.** The trailer now plays over the page you are on, and closes when you move.
+
 ## v0.1.80
 
 - **Episodes are a Cinema row.** On a series' page in Cinema, press Left or Right to slide a season's episodes past the fixed white frame. The episode in the frame widens into its picture, with its air date, length and synopsis underneath. The row opens on your next episode. Hold OK or press Menu for watched actions. Classic keeps its list.

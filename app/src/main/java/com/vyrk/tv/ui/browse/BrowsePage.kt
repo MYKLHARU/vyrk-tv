@@ -464,8 +464,8 @@ fun BrowsePage(
                     val progress = heroMeta?.let { library[it.id]?.isInContinueWatching } == true
                     val watch: () -> Unit = { heroMeta?.let { onPlay(it, null) } }
                     val menu: () -> Unit = { heroMeta?.let { app.push(Overlay.ItemMenu(it, null)) } }
-                    val prev: () -> Unit = { model.heroIndex = (heroIndex - 1 + heroItems.size) % heroItems.size }
-                    val next: () -> Unit = { model.heroIndex = (heroIndex + 1) % heroItems.size }
+                    val prev: () -> Unit = { model.heroIndex = (heroIndex - 1 + heroItems.size) % heroItems.size; com.vyrk.tv.data.Diagnostics.trace("hero moved") }
+                    val next: () -> Unit = { model.heroIndex = (heroIndex + 1) % heroItems.size; com.vyrk.tv.data.Diagnostics.trace("hero moved") }
                     val focus: (Boolean) -> Unit = { f ->
                         heroFocused = f
                         flags.heroFocused.set(f)
@@ -480,13 +480,7 @@ fun BrowsePage(
                     if (cinema) {
                         CinemaHero(
                             heroItems, index, heroFull, heroArt, heroH, hasProgress = progress,
-                            inLibrary = heroMeta?.let { library[it.id]?.inLibrary } == true,
                             watchReq = watchReq, onWatch = watch, onMenu = menu, onPrev = prev, onNext = next, onFocusChanged = focus,
-                            onInfo = { heroMeta?.let { app.push(Overlay.Info(it, null)) } },
-                            onLibrary = { heroMeta?.let { m ->
-                                if (session.library.value[m.id]?.inLibrary == true) session.removeFromLibrary(m.id)
-                                else session.addToLibrary(m)
-                            } },
                         )
                     } else {
                         Hero(heroItems, index, heroFull, heroArt, heroH, progress, watchReq,
@@ -552,7 +546,6 @@ fun BrowsePage(
                             onLongClick = { m, i -> app.push(Overlay.ItemMenu(m, origin(i, m))) },
                             onPlayPause = { m, _ -> if (session.settings.value.previews != PreviewMode.OFF) app.preview = if (app.preview?.id == m.id) null else m },
                             onFocused = { m, i ->
-                                if (app.preview != null && app.preview?.id != m.id) app.preview = null
                                 focusedPoster = m; focusedRowKey = row.key
                                 flags.heroFocused.set(false); flags.top10CardFocused.set(false); flags.topItemFocused.set(false); flags.offerFocused.set(false)
                                 session.rememberFocus(tabKey, FocusMemory(row.key, i, m.id))
@@ -585,11 +578,6 @@ fun BrowsePage(
             }
         }
 
-        // Preview card: below the bar, never takes focus; Back or any focus move closes it.
-        if (active) app.preview?.let { pm ->
-            androidx.activity.compose.BackHandler { app.preview = null }
-            com.vyrk.tv.ui.preview.PreviewCard(pm, sound = settings.previewSound, cinema = cinema, modifier = Modifier.padding(top = 12.dp, end = Dimens.screenMargin))
-        }
         // Title header over the wallpaper while a poster has focus.
         val fp = settledPoster
         if (!cinema && fp != null && headerShown) {
