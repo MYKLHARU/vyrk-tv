@@ -119,7 +119,8 @@ object LaunchIntro {
                 }, "VyrkIntroSound").start()
             }
             // If the first frame hasn't come in 3 s (a very slow start, or no surface), let the app show.
-            main.postDelayed({ if (!started) end(false, "no first frame") }, 3_000L)
+            // Longer in slow motion, like the rest of it (the TV journey plays it at 4× on a slow emulator).
+            main.postDelayed({ if (!started) end(false, "no first frame") }, (3_000L * timeScale.coerceAtLeast(1f)).toLong())
         }
 
         fun skip(how: String) {

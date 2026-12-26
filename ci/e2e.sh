@@ -108,7 +108,7 @@ if [[ "${E2E_PART:-all}" != 2 ]]; then
     if [[ "$(intro_events)" == *'intro: start'* ]]; then fail "the opening played again on coming back to VYRK"
     else log "ok: coming back to VYRK doesn't play the opening again"; fi
   else
-    fail "the opening didn't start for the skip check"
+    fail "the opening didn't start for the skip check"; intro_dump
   fi
   adbs am force-stop "$PKG"
   adbs settings put global animator_duration_scale 0
