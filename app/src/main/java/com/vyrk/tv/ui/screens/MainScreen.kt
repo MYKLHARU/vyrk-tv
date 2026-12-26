@@ -44,6 +44,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -168,7 +169,12 @@ fun MainScreen(session: ProfileSession) {
         }
     }
 
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().onPreviewKeyEvent { e ->
+        // Moving on closes the trailer card; the key still does its own work.
+        if (app.preview != null && e.type == KeyEventType.KeyDown &&
+            (e.key == Key.DirectionUp || e.key == Key.DirectionDown || e.key == Key.DirectionLeft || e.key == Key.DirectionRight)) app.preview = null
+        false
+    }) {
         // Settings sits on glass over the last featured artwork, blurred, reaching up behind the bar.
         // Library, Search and Profiles have no artwork: they sit in the ambient teal/violet light.
         if (app.section == Section.SETTINGS) SettingsBackdrop(app.backdrop)
@@ -191,6 +197,14 @@ fun MainScreen(session: ProfileSession) {
                     val visible = onTabs && shownTab == t
                     Box(Modifier.fillMaxSize().keepAlive(visible)) { BrowsePage(session, model(t), t.key, onPlay, active = visible, pageLabel = tabLabel(t)) }
                 }
+            }
+            // Trailer card, over whichever page asked for it (a title can be opened from any of them).
+            // It never takes focus; Back or any move closes it.
+            if (app.overlays.isEmpty()) app.preview?.let { pm ->
+                BackHandler { app.preview = null }
+                com.vyrk.tv.ui.preview.PreviewCard(pm, sound = settings.previewSound,
+                    cinema = settings.browseTheme == com.vyrk.tv.data.BrowseTheme.CINEMA,
+                    modifier = Modifier.padding(top = 12.dp, end = Dimens.screenMargin))
             }
         }
         // The bar has no solid edge: it fades from the page colour down into the artwork (catalogue

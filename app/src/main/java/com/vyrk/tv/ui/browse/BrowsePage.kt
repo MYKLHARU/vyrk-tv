@@ -546,7 +546,6 @@ fun BrowsePage(
                             onLongClick = { m, i -> app.push(Overlay.ItemMenu(m, origin(i, m))) },
                             onPlayPause = { m, _ -> if (session.settings.value.previews != PreviewMode.OFF) app.preview = if (app.preview?.id == m.id) null else m },
                             onFocused = { m, i ->
-                                if (app.preview != null && app.preview?.id != m.id) app.preview = null
                                 focusedPoster = m; focusedRowKey = row.key
                                 flags.heroFocused.set(false); flags.top10CardFocused.set(false); flags.topItemFocused.set(false); flags.offerFocused.set(false)
                                 session.rememberFocus(tabKey, FocusMemory(row.key, i, m.id))
@@ -579,11 +578,6 @@ fun BrowsePage(
             }
         }
 
-        // Preview card: below the bar, never takes focus; Back or any focus move closes it.
-        if (active) app.preview?.let { pm ->
-            androidx.activity.compose.BackHandler { app.preview = null }
-            com.vyrk.tv.ui.preview.PreviewCard(pm, sound = settings.previewSound, cinema = cinema, modifier = Modifier.padding(top = 12.dp, end = Dimens.screenMargin))
-        }
         // Title header over the wallpaper while a poster has focus.
         val fp = settledPoster
         if (!cinema && fp != null && headerShown) {

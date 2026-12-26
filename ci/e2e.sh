@@ -864,7 +864,7 @@ if set_theme 1; then
     expect '^season:1$' "Cinema: Up returns to the season"
   fi
   close_title
-  # An add-on's own trailer file plays from the title page, without YouTube.
+  # An add-on's own trailer file plays from the title page, without YouTube. The Library is open behind it.
   SHOWN_BEFORE=$(ev_count 'trailer shown file')
   open_title vyrk-season
   key KEYCODE_DPAD_RIGHT 1.2 "to Trailer"
