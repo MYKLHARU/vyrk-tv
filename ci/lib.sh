@@ -24,7 +24,8 @@ focus_label() { printf '%s\n' "$1" | sed 's/.*VyrkFocus: [A-Z_0-9]* -> //'; }
 focus_now() { focus_label "$(focus_record)"; }
 # Read a NEW report, not the previous key's report while the software renderer is busy.
 sample_focus() {
-  local before record deadline=$((SECONDS + 5))
+  # Lost focus is reported as "none" at once; no answer yet only means a slow emulator.
+  local before record deadline=$((SECONDS + 10))
   before=$(focus_record)
   adb_run shell input keyevent KEYCODE_SHIFT_LEFT >/dev/null || return 1
   while (( SECONDS < deadline )); do
