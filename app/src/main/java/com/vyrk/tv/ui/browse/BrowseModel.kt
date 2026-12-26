@@ -12,9 +12,12 @@ import com.vyrk.core.catalog.AnimeBrowse
 import com.vyrk.core.catalog.CatalogRef
 import com.vyrk.core.catalog.CatalogRules
 import com.vyrk.tv.data.Tab
+import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 enum class RowKind { CONTINUE, TOP10, CATALOG }
 
@@ -68,6 +71,8 @@ class BrowseModel(
     private val store: RowStore = RowStore(),
     val animeOnly: Boolean = false,
     val genre: String? = null,
+    /** Where loaded titles are put into their rows: the main thread, unless a test says otherwise. */
+    private val ui: CoroutineContext? = null,
 ) {
     // Page state kept with the model, so leaving a tab and coming back finds it as it was:
     // scroll position, each row's scroll, the selected title under the header.
@@ -173,24 +178,28 @@ class BrowseModel(
                 if (skip > 0) add("skip" to skip.toString())
                 serverGenre?.let { add("genre" to it) }
             }
-            when (val r = client.catalog(ref.addon, ref.catalog.type, ref.catalog.id, extra)) {
-                is AddonResult.Ok -> {
-                    val raw = r.value.metas
-                    val ids = raw.map { it.type + ":" + it.id }
-                    val repeatedPage = !reset && ids == row.lastPageIds
-                    row.lastPageIds = ids
-                    row.fetchedCount = skip + raw.size
-                    val incoming = raw.filter { AnimeBrowse.matches(it, row.browseType, row.genre,
-                        trustedCatalog = !row.animeOnly || CatalogRules.isAnimeCatalog(ref), serverFiltered = serverGenre != null) &&
-                        !(row.noAnime && AnimeBrowse.isAnimeTitle(it)) }
-                    val merged = (if (reset) incoming else row.items + incoming).distinctBy { it.type + ":" + it.id }
-                    row.items = if (row.kind == RowKind.TOP10) merged.take(CatalogRules.TOP_N) else merged
-                    row.hasMore = row.kind != RowKind.TOP10 && raw.isNotEmpty() && !repeatedPage && ref.catalog.supportsExtra("skip")
+            val r = client.catalog(ref.addon, ref.catalog.type, ref.catalog.id, extra)
+            val raw = (r as? AddonResult.Ok)?.value?.metas.orEmpty()
+            val ids = raw.map { it.type + ":" + it.id }
+            val incoming = raw.filter { AnimeBrowse.matches(it, row.browseType, row.genre,
+                trustedCatalog = !row.animeOnly || CatalogRules.isAnimeCatalog(ref), serverFiltered = serverGenre != null) &&
+                !(row.noAnime && AnimeBrowse.isAnimeTitle(it)) }
+            // On the main thread: a list that changes while it is being laid out crashes the page.
+            withContext(ui ?: Dispatchers.Main.immediate) {
+                when (r) {
+                    is AddonResult.Ok -> {
+                        val repeatedPage = !reset && ids == row.lastPageIds
+                        row.lastPageIds = ids
+                        row.fetchedCount = skip + raw.size
+                        val merged = (if (reset) incoming else row.items + incoming).distinctBy { it.type + ":" + it.id }
+                        row.items = if (row.kind == RowKind.TOP10) merged.take(CatalogRules.TOP_N) else merged
+                        row.hasMore = row.kind != RowKind.TOP10 && raw.isNotEmpty() && !repeatedPage && ref.catalog.supportsExtra("skip")
+                    }
+                    is AddonResult.Failed -> row.error = r.reason
                 }
-                is AddonResult.Failed -> row.error = r.reason
+                row.loading = false
+                row.loadedOnce = true
             }
-            row.loading = false
-            row.loadedOnce = true
         }
     }
 }
